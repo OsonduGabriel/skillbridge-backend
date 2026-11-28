@@ -8,6 +8,8 @@
     "dev": "nodemon src/server.js",
     "generate:openapi": "node scripts/generate-openapi.js",
     "seed:opportunities": "node scripts/seed-opportunities.js",
+    "aggregate:opportunities": "node scripts/aggregate-opportunities.js",
+    "test:jooble": "node --experimental-test-module-mocks --test tests/jooble.source.test.js tests/jooble.aggregation.test.js tests/skillExtraction.test.js tests/skillAliases.test.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "repository": {

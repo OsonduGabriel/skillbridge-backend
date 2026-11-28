@@ -39,6 +39,28 @@ const normalizeSkill = (skill) => {
     html: "html",
     css3: "css",
     css: "css",
+    // Common alternative names for the same skill.
+    microsoftexcel: "excel",
+    msexcel: "excel",
+    microsoftpowerbi: "powerbi",
+    amazonwebservices: "aws",
+    googlecloud: "gcp",
+    googlecloudplatform: "gcp",
+    microsoftazure: "azure",
+    ts: "typescript",
+    k8s: "kubernetes",
+    mongo: "mongodb",
+    vue: "vuejs",
+    angularjs: "angular",
+    angular: "angular",
+    restapis: "restapi",
+    restfulapi: "restapi",
+    restfulapis: "restapi",
+    ml: "machinelearning",
+    dataanalytics: "dataanalysis",
+    github: "git",
+    gitlab: "git",
+    customerservice: "customersupport",
   };
 
   return aliases[normalized] || normalized;

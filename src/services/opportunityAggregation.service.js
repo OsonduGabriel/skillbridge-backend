@@ -23,6 +23,7 @@ const NORMALIZED_FIELDS = [
   "location",
   "workMode",
   "applicationUrl",
+  "sourcePlatform",
   "deadline",
 ];
 
@@ -145,6 +146,7 @@ const normalizeRecord = (
   for (const [field, maxLength] of [
     ["category", 100],
     ["location", 150],
+    ["sourcePlatform", 100],
   ]) {
     if (
       record[field] !== undefined &&
