@@ -1,6 +1,7 @@
 // Decide whether a scored opportunity is close enough to suggest to a user.
-// A suggestion needs enough matching skills AND a job title related to the
-// user's target role.
+// A suggestion needs enough matching skills, a job title related to the
+// user's target role, AND a location the user can work from.
+// SkillBridge's main users are in Nigeria.
 
 export const MINIMUM_MATCH_PERCENTAGE = 40;
 
@@ -57,10 +58,69 @@ export const isRelatedTitle = (targetJobTitle, opportunityTitle) => {
   return fieldWords.some((word) => jobWords.has(word));
 };
 
+// ---------- location ----------
+
+const NIGERIAN_PLACES = [
+  "nigeria", "ng", "lagos", "abuja", "fct", "port harcourt", "kano",
+  "ibadan", "kaduna", "enugu", "benin city", "owerri", "abeokuta", "jos",
+  "ilorin", "warri", "uyo", "calabar", "akure", "asaba", "onitsha",
+  "maiduguri", "sokoto", "yola", "minna", "bauchi", "makurdi", "lekki",
+  "ikeja", "victoria island", "ikoyi", "surulere", "yaba", "ogun", "oyo",
+  "anambra", "kwara",
+];
+
+// Words that mean a remote job is open to people anywhere in Africa or
+// the world.
+const OPEN_REGION_WORDS = [
+  "global", "worldwide", "anywhere", "international", "africa", "emea",
+  "west africa",
+];
+
+const escape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const containsPhrase = (text, phrases) =>
+  phrases.some((phrase) =>
+    new RegExp(`(^|[^a-z])${escape(phrase)}([^a-z]|$)`).test(text)
+  );
+
+// Can a candidate in Nigeria take this job?
+// - Remote jobs: yes when no place is named, or the place is Nigeria,
+//   Africa or "worldwide". A remote job tied to another country is no.
+// - On-site and hybrid jobs: only when the place is in Nigeria.
+// When no work mode and no location are known, the job is kept.
+export const isLocationOpenToNigeria = ({ workMode, location } = {}) => {
+  const text = typeof location === "string" ? location.toLowerCase() : "";
+  const place = text.trim();
+  const inNigeria = containsPhrase(place, NIGERIAN_PLACES);
+
+  if (!workMode && !place) return true;
+
+  if (workMode === "remote") {
+    // "South Africa" is one country, not "Africa". The word "remote"
+    // itself names no place.
+    const named = place
+      .replace(/south africa/g, "southafrica")
+      .replace(/\bremote\b/g, " ")
+      .trim();
+
+    return (
+      !named ||
+      inNigeria ||
+      containsPhrase(named, OPEN_REGION_WORDS)
+    );
+  }
+
+  return inNigeria;
+};
+
 export const isRelevantMatch = ({
   matchPercentage,
   targetJobTitle,
   opportunityTitle,
+  workMode,
+  location,
+  checkLocation = false,
 }) =>
   matchPercentage >= MINIMUM_MATCH_PERCENTAGE &&
-  isRelatedTitle(targetJobTitle, opportunityTitle);
+  isRelatedTitle(targetJobTitle, opportunityTitle) &&
+  (!checkLocation || isLocationOpenToNigeria({ workMode, location }));

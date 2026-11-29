@@ -277,6 +277,9 @@ export const generateCareerMatches = async (userId) => {
         matchPercentage: match.matchPercentage,
         targetJobTitle: skillGap.targetJobTitle,
         opportunityTitle: opportunity.title,
+        workMode: opportunity.workMode,
+        location: opportunity.location,
+        checkLocation: true,
       }),
       opportunity: opportunity.toJSON(),
     });
@@ -330,6 +333,9 @@ export const getUserCareerMatches = async (userId) => {
         matchPercentage: match.matchPercentage,
         targetJobTitle: latestSkillGap?.targetJobTitle,
         opportunityTitle: match.opportunity?.title,
+        workMode: match.opportunity?.workMode,
+        location: match.opportunity?.location,
+        checkLocation: true,
       }),
     };
   });

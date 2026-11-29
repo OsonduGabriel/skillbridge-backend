@@ -49,6 +49,9 @@ const { createJoobleSource } = await import(
 const { createHimalayasSource } = await import(
   "../src/services/sources/himalayas.source.js"
 );
+const { createJobicySource } = await import(
+  "../src/services/sources/jobicy.source.js"
+);
 
 const job = (id, overrides = {}) => ({
   id,
@@ -150,4 +153,49 @@ test("Himalayas records pass aggregation validation", async () => {
   // The aggregator stores skill names in lower case.
   assert.deepEqual(upserts[0].requiredSkills, ["node.js", "postgresql", "docker"]);
   assert.ok(upserts[0].deadline instanceof Date);
+});
+
+test("Jobicy records pass aggregation validation", async () => {
+  upserts.length = 0;
+
+  const adapter = createJobicySource({
+    config: {
+      apiUrl: "https://jobicy.example/api/v2/remote-jobs",
+      geos: ["anywhere"],
+      allowedRegions: ["anywhere", "nigeria"],
+      maxRequests: 5,
+      countPerRequest: 50,
+      maxAgeDays: 45,
+    },
+    fetchImpl: async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        jobs: [
+          {
+            id: 55,
+            url: "https://jobicy.com/jobs/55-analyst",
+            jobTitle: "Data Analyst",
+            companyName: "Acme",
+            jobIndustry: ["Data Science"],
+            jobType: ["Full-Time"],
+            jobGeo: "Anywhere",
+            jobDescription: "Use SQL, Python and Power BI.",
+            pubDate: new Date().toISOString(),
+          },
+        ],
+      }),
+    }),
+    getRoles: async () => ["Data Analyst"],
+    pause: async () => {},
+  });
+
+  const result = await aggregateOpportunities([adapter]);
+
+  assert.equal(result.sources[0].error, undefined);
+  assert.equal(result.processed, 1);
+  assert.equal(upserts[0].sourceName, "jobicy");
+  assert.equal(upserts[0].sourcePlatform, "Jobicy");
+  assert.equal(upserts[0].workMode, "remote");
+  assert.deepEqual(upserts[0].requiredSkills, ["sql", "python", "power bi"]);
 });

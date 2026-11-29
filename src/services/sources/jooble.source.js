@@ -7,6 +7,10 @@
 // in the request URL and is never logged or put in an error message.
 
 import { extractSkills } from "../../utils/skillExtraction.js";
+import {
+  loadTargetRolesFromDatabase,
+  uniqueRoles,
+} from "./targetRoles.js";
 
 export const JOOBLE_SOURCE_NAME = "jooble-ng";
 
@@ -27,7 +31,13 @@ const readInteger = (value, fallback, min, max) => {
 
 // Read adapter settings from environment variables.
 export const readJoobleConfig = (env = process.env) => {
-  const apiKey = (env.JOOBLE_API_KEY_NG || "").trim();
+  // Keys are made of letters, digits and dashes. Copying a key from an
+  // email or web page can add invisible characters (for example a
+  // zero-width space) that make it invalid, so remove anything else.
+  const apiKey = (env.JOOBLE_API_KEY_NG || "").replace(
+    /[^A-Za-z0-9._~-]/g,
+    ""
+  );
 
   return {
     apiKey,
@@ -202,42 +212,8 @@ export const mapJoobleJob = (
 
 // ---------- search roles ----------
 
-// Distinct target roles of users' completed analyses.
-const loadTargetRolesFromDatabase = async () => {
-  const { default: SkillGap } = await import(
-    "../../models/skillgap.model.js"
-  );
-
-  const rows = await SkillGap.findAll({
-    attributes: ["targetJobTitle"],
-    where: { status: "completed" },
-    order: [["createdAt", "DESC"]],
-    limit: 500,
-    raw: true,
-  });
-
-  return rows.map((row) => row.targetJobTitle);
-};
-
-export const uniqueRoles = (roles) => {
-  const seen = new Set();
-  const result = [];
-
-  for (const role of roles) {
-    if (typeof role !== "string") continue;
-
-    const cleaned = role.replace(/\s+/g, " ").trim();
-    const key = cleaned.toLowerCase();
-
-    if (cleaned.length < 2 || cleaned.length > 100) continue;
-    if (seen.has(key)) continue;
-
-    seen.add(key);
-    result.push(cleaned);
-  }
-
-  return result;
-};
+// Shared with other sources. Re-exported for existing imports.
+export { uniqueRoles };
 
 // ---------- adapter ----------
 
@@ -265,7 +241,11 @@ export const createJoobleSource = ({
         `${settings.baseUrl}/${encodeURIComponent(settings.apiKey)}`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+            "User-Agent": "SkillBridge/1.0",
+          },
           body: JSON.stringify({
             keywords: role,
             location: settings.location,
@@ -279,6 +259,17 @@ export const createJoobleSource = ({
       throw new Error("Jooble request failed or timed out.");
     } finally {
       clearTimeout(timer);
+    }
+
+    const contentType =
+      response.headers?.get?.("content-type") || "";
+
+    // Jooble's website sits behind a bot check that returns a web page
+    // instead of JSON. That is not the same as a rejected key.
+    if (/html/i.test(contentType)) {
+      throw new Error(
+        "Jooble's website returned a web page instead of data (bot check). The key may be fine. Try again later or contact Jooble support."
+      );
     }
 
     if (response.status === 403) {

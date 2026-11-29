@@ -40,6 +40,7 @@ const goodJob = (overrides = {}) => ({
 const jsonResponse = (body, status = 200) => ({
   ok: status >= 200 && status < 300,
   status,
+  headers: { get: () => "application/json" },
   json: async () => body,
 });
 
@@ -311,4 +312,38 @@ test("reads skills from the title and snippet", () => {
 test("a single skill leaves the job without a skill list", () => {
   const record = mapJoobleJob(goodJob({ snippet: "We use SQL." }), { now: NOW });
   assert.deepEqual(record.requiredSkills, []);
+});
+
+test("removes invisible characters from the key", () => {
+  const dirty = `abc-123\u200B-def\u00A0\uFEFF `;
+  assert.equal(readJoobleConfig({ JOOBLE_API_KEY_NG: dirty }).apiKey, "abc-123-def");
+});
+
+test("sends an honest user agent", async () => {
+  let options;
+  const source = makeSource(async (url, opts) => {
+    options = opts;
+    return jsonResponse({ jobs: [] });
+  });
+
+  await source.fetch();
+  assert.equal(options.headers["User-Agent"], "SkillBridge/1.0");
+});
+
+test("a bot-check web page is not reported as a rejected key", async () => {
+  const source = makeSource(async () => ({
+    ok: false,
+    status: 403,
+    headers: { get: () => "text/html; charset=UTF-8" },
+    json: async () => {
+      throw new SyntaxError("not json");
+    },
+  }));
+
+  await assert.rejects(source.fetch(), (error) => {
+    assert.match(error.message, /bot check/);
+    assert.ok(!/rejected the API key/.test(error.message));
+    assert.ok(!error.message.includes(KEY));
+    return true;
+  });
 });

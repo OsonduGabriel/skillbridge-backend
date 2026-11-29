@@ -1,7 +1,7 @@
 
 import sampleNigeriaSource from "./sampleNigeria.source.js";
 import { getJoobleSource } from "./jooble.source.js";
-import { getHimalayasSource } from "./himalayas.source.js";
+import { getJobicySource } from "./jobicy.source.js";
 
 // Return the opportunity source adapters enabled for this environment.
 export const getOpportunitySources = () => {
@@ -29,11 +29,14 @@ export const getOpportunitySources = () => {
     sources.push(joobleSource);
   }
 
-  // Himalayas is enabled only when HIMALAYAS_ENABLED=true.
-  const himalayasSource = getHimalayasSource();
+  // Jobicy is enabled only when JOBICY_ENABLED=true.
+  //
+  // Himalayas is intentionally not registered: its feed rarely lists
+  // jobs open to Nigeria and its terms restrict passing jobs on.
+  const jobicySource = getJobicySource();
 
-  if (himalayasSource) {
-    sources.push(himalayasSource);
+  if (jobicySource) {
+    sources.push(jobicySource);
   }
 
   // Register other real external provider adapters here when
