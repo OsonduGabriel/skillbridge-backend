@@ -1,5 +1,5 @@
 
-const getEmailContent = (code) => ({
+const getVerificationEmailContent = (code) => ({
   subject: "Verify your SkillBridge email",
   text: `Your SkillBridge verification code is ${code}. It expires in 10 minutes.`,
   html: `
@@ -13,15 +13,28 @@ const getEmailContent = (code) => ({
   `,
 });
 
+const getPasswordResetEmailContent = (code) => ({
+  subject: "Reset your SkillBridge password",
+  text: `Your SkillBridge password reset code is ${code}. It expires in 10 minutes. If you did not request this reset, ignore this email.`,
+  html: `
+    <div style="font-family: Arial, sans-serif; line-height: 1.6">
+      <h2>Password Reset Request</h2>
+      <p>We received a request to reset your SkillBridge password.</p>
+      <p>Use the code below to continue:</p>
+      <h1 style="letter-spacing: 6px">${code}</h1>
+      <p>This code expires in 10 minutes.</p>
+      <p>If you did not request a password reset, you can safely ignore this email.</p>
+    </div>
+  `,
+});
+
 // Send email through Brevo's HTTPS API.
-const sendWithBrevo = async (email, code) => {
+const sendWithBrevo = async (email, content) => {
   const { BREVO_API_KEY, MAIL_FROM } = process.env;
 
   if (!BREVO_API_KEY || !MAIL_FROM) {
     throw new Error("Missing BREVO_API_KEY or MAIL_FROM");
   }
-
-  const content = getEmailContent(code);
 
   const response = await fetch("https://api.brevo.com/v3/smtp/email", {
     method: "POST",
@@ -53,7 +66,6 @@ const sendWithBrevo = async (email, code) => {
   return response.json();
 };
 
-// Check that the required Brevo configuration exists.
 export const verifyMailerConnection = async () => {
   if (!process.env.BREVO_API_KEY || !process.env.MAIL_FROM) {
     throw new Error("Missing BREVO_API_KEY or MAIL_FROM");
@@ -62,7 +74,16 @@ export const verifyMailerConnection = async () => {
   console.log("Brevo email configuration loaded successfully");
 };
 
-// Send verification email.
 export const sendVerificationEmail = async (email, code) => {
-  return sendWithBrevo(email, code);
+  return sendWithBrevo(
+    email,
+    getVerificationEmailContent(code)
+  );
+};
+
+export const sendPasswordResetEmail = async (email, code) => {
+  return sendWithBrevo(
+    email,
+    getPasswordResetEmailContent(code)
+  );
 };

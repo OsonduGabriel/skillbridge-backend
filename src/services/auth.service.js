@@ -2,7 +2,7 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import User from "../models/user.model.js";
 import crypto from "node:crypto";
-import { sendVerificationEmail } from "../config/mailer.js";
+import { sendVerificationEmail, sendPasswordResetEmail, } from "../config/mailer.js";
 
 const VERIFICATION_CODE_EXPIRY_MINUTES = 10;
 const MAX_VERIFICATION_ATTEMPTS = 5;
@@ -71,6 +71,61 @@ export const registerUser = async ({ fullName, email, password }) => {
     email: user.email,
     role: user.role,
     isVerified: user.isVerified,
+  };
+};
+
+
+export const resendVerificationCodeService = async (email) => {
+  const normalizedEmail = email.trim().toLowerCase();
+
+  const user = await User.findOne({
+    where: { email: normalizedEmail },
+  });
+
+  // Avoid revealing whether an account exists.
+  if (!user || user.isVerified) {
+    return {
+      message:
+        "If the account exists and needs verification, a new code will be sent.",
+    };
+  }
+
+  const previousState = {
+    hash: user.emailVerificationCodeHash,
+    expiresAt: user.emailVerificationExpiresAt,
+    attempts: user.emailVerificationAttempts,
+  };
+
+  const code = crypto.randomInt(100000, 1000000).toString();
+
+  user.emailVerificationCodeHash = hashCode(code);
+  user.emailVerificationExpiresAt = new Date(
+    Date.now() + VERIFICATION_CODE_EXPIRY_MINUTES * 60 * 1000
+  );
+  user.emailVerificationAttempts = 0;
+
+  await user.save();
+
+  try {
+    await sendVerificationEmail(normalizedEmail, code);
+  } catch (error) {
+    console.error("Resend verification email failed:", error.message);
+
+    // Restore the previous code if email delivery fails.
+    user.emailVerificationCodeHash = previousState.hash;
+    user.emailVerificationExpiresAt = previousState.expiresAt;
+    user.emailVerificationAttempts = previousState.attempts;
+
+    await user.save();
+
+    throw new Error(
+      "Unable to resend verification code. Please try again later."
+    );
+  }
+
+  return {
+    message:
+      "If the account exists and needs verification, a new code will be sent.",
   };
 };
 
@@ -186,6 +241,7 @@ const MAX_RESET_ATTEMPTS = 5;
 const hashResetCode = (code) =>
   crypto.createHash("sha256").update(code).digest("hex");
 
+
 export const forgotPasswordService = async (email) => {
   const normalizedEmail = email.trim().toLowerCase();
 
@@ -193,7 +249,7 @@ export const forgotPasswordService = async (email) => {
     where: { email: normalizedEmail },
   });
 
-  // Use the same response whether the account exists or not.
+  // Do not reveal whether an account exists.
   if (!user) {
     return {
       message: "If the account exists, a reset code will be sent.",
@@ -210,17 +266,38 @@ export const forgotPasswordService = async (email) => {
 
   await user.save();
 
-  // TODO: Send `code` to the user's email through your email service.
-  // Never return the code in the API response.
+  try {
+    await sendPasswordResetEmail(normalizedEmail, code);
+  } catch (error) {
+    console.error(
+      "Password reset email delivery failed:",
+      error.message
+    );
+
+    // Invalidate the code if email delivery fails.
+    user.passwordResetCodeHash = null;
+    user.passwordResetExpiresAt = null;
+    user.passwordResetAttempts = 0;
+
+    await user.save();
+
+    throw new Error(
+      "Unable to send password reset email. Please try again later."
+    );
+  }
 
   return {
     message: "If the account exists, a reset code will be sent.",
   };
 };
 
+
+
 export const verifyResetCodeService = async (email, code) => {
+  const normalizedEmail = email.trim().toLowerCase();
+
   const user = await User.findOne({
-    where: { email: email.trim().toLowerCase() },
+    where: { email: normalizedEmail },
   });
 
   if (!user || !user.passwordResetCodeHash) {
@@ -238,53 +315,89 @@ export const verifyResetCodeService = async (email, code) => {
     throw new Error("Too many attempts. Request a new reset code.");
   }
 
-  user.passwordResetAttempts += 1;
-  await user.save();
+  const normalizedCode = String(code).trim();
 
-  if (hashResetCode(code) !== user.passwordResetCodeHash) {
+  if (hashResetCode(normalizedCode) !== user.passwordResetCodeHash) {
+    user.passwordResetAttempts += 1;
+    await user.save();
+
     throw new Error("Invalid or expired reset code");
   }
 
-  return { message: "Reset code verified successfully" };
+  const resetToken = jwt.sign(
+    {
+      purpose: "password-reset",
+      email: normalizedEmail,
+    },
+    process.env.JWT_SECRET,
+    {
+      subject: String(user.id),
+      expiresIn: "10m",
+    }
+  );
+
+  return {
+    message: "Reset code verified successfully",
+    resetToken,
+  };
 };
 
-export const resetPasswordService = async ({
-  email,
-  code,
-  newPassword,
-}) => {
-  const user = await User.findOne({
-    where: { email: email.trim().toLowerCase() },
-  });
 
-  if (!user || !user.passwordResetCodeHash) {
-    throw new Error("Invalid or expired reset code");
+export const resetPasswordService = async ({ email, newPassword, confirmPassword, resetToken, }) => {
+  const normalizedEmail = email.trim().toLowerCase();
+
+  if (newPassword !== confirmPassword) {
+    throw new Error("New password and confirm password do not match");
+  }
+
+  if (newPassword.length < 8) {
+    throw new Error("Password must be at least 8 characters long");
+  }
+
+  if (!resetToken) {
+    throw new Error("Password reset authorization is required");
+  }
+
+  let decoded;
+
+  try {
+    decoded = jwt.verify(resetToken, process.env.JWT_SECRET);
+  } catch {
+    throw new Error("Invalid or expired password reset authorization");
   }
 
   if (
+    decoded.purpose !== "password-reset" ||
+    decoded.email !== normalizedEmail
+  ) {
+    throw new Error("Invalid password reset authorization");
+  }
+
+  const user = await User.findOne({
+    where: { email: normalizedEmail },
+  });
+
+  if (!user || String(user.id) !== decoded.sub) {
+    throw new Error("Invalid password reset authorization");
+  }
+
+  if (
+    !user.passwordResetCodeHash ||
     !user.passwordResetExpiresAt ||
     user.passwordResetExpiresAt.getTime() <= Date.now()
   ) {
-    throw new Error("Invalid or expired reset code");
-  }
-
-  if (user.passwordResetAttempts >= MAX_RESET_ATTEMPTS) {
-    throw new Error("Too many attempts. Request a new reset code.");
-  }
-
-  user.passwordResetAttempts += 1;
-
-  if (hashResetCode(code) !== user.passwordResetCodeHash) {
-    await user.save();
-    throw new Error("Invalid or expired reset code");
+    throw new Error("Invalid or expired reset authorization");
   }
 
   user.password = await bcrypt.hash(newPassword, 10);
+
   user.passwordResetCodeHash = null;
   user.passwordResetExpiresAt = null;
   user.passwordResetAttempts = 0;
 
   await user.save();
 
-  return { message: "Password reset successful" };
+  return {
+    message: "Password reset successful",
+  };
 };
