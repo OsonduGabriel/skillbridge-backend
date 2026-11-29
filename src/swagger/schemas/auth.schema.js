@@ -1,3 +1,4 @@
+
 const authSchema = {
   RegisterRequest: {
     type: "object",
@@ -22,24 +23,37 @@ const authSchema = {
     additionalProperties: false,
   },
 
-  VerifyEmailRequest: {
-  type: "object",
-  required: ["email", "code"],
-  properties: {
-    email: {
-      type: "string",
-      format: "email",
-      example: "gabriel@example.com",
+  ResendVerificationCodeRequest: {
+    type: "object",
+    required: ["email"],
+    properties: {
+      email: {
+        type: "string",
+        format: "email",
+        example: "gabriel@example.com",
+      },
     },
-    code: {
-      type: "string",
-      pattern: "^\\d{6}$",
-      example: "123456",
-      description: "Six-digit email verification code.",
-    },
+    additionalProperties: false,
   },
-  additionalProperties: false,
-},
+
+  VerifyEmailRequest: {
+    type: "object",
+    required: ["email", "code"],
+    properties: {
+      email: {
+        type: "string",
+        format: "email",
+        example: "gabriel@example.com",
+      },
+      code: {
+        type: "string",
+        pattern: "^\\d{6}$",
+        example: "123456",
+        description: "Six-digit email verification code. Expires after 10 minutes.",
+      },
+    },
+    additionalProperties: false,
+  },
 
   LoginRequest: {
     type: "object",
@@ -85,7 +99,7 @@ const authSchema = {
         type: "string",
         pattern: "^\\d{6}$",
         example: "123456",
-        description: "Six-digit password reset code.",
+        description: "Six-digit password reset code. Expires after 10 minutes.",
       },
     },
     additionalProperties: false,
@@ -93,20 +107,20 @@ const authSchema = {
 
   ResetPasswordRequest: {
     type: "object",
-    required: ["email", "code", "newPassword"],
+    required: ["email", "newPassword", "confirmPassword"],
     properties: {
       email: {
         type: "string",
         format: "email",
         example: "gabriel@example.com",
       },
-      code: {
-        type: "string",
-        pattern: "^\\d{6}$",
-        example: "123456",
-        description: "Six-digit password reset code.",
-      },
       newPassword: {
+        type: "string",
+        format: "password",
+        minLength: 8,
+        example: "NewSecurePassword123!",
+      },
+      confirmPassword: {
         type: "string",
         format: "password",
         minLength: 8,
@@ -139,7 +153,7 @@ const authSchema = {
       },
       isVerified: {
         type: "boolean",
-        example: false,
+        example: true,
       },
     },
   },
@@ -154,10 +168,15 @@ const authSchema = {
       },
       message: {
         type: "string",
-        example: "Registration successful",
+        example: "Registration successful. Check your email for the six-digit verification code.",
       },
       data: {
-        $ref: "#/components/schemas/AuthUser",
+        type: "object",
+        properties: {
+          user: {
+            $ref: "#/components/schemas/AuthUser",
+          },
+        },
       },
     },
   },
@@ -190,6 +209,31 @@ const authSchema = {
     },
   },
 
+  VerifyResetCodeResponse: {
+    type: "object",
+    required: ["success", "message", "data"],
+    properties: {
+      success: {
+        type: "boolean",
+        example: true,
+      },
+      message: {
+        type: "string",
+        example: "Reset code verified successfully",
+      },
+      data: {
+        type: "object",
+        required: ["resetToken"],
+        properties: {
+          resetToken: {
+            type: "string",
+            description: "Temporary password-reset authorization token valid for 10 minutes. Use it as a Bearer token when resetting the password.",
+          },
+        },
+      },
+    },
+  },
+
   AuthMessageResponse: {
     type: "object",
     required: ["success", "message"],
@@ -200,7 +244,7 @@ const authSchema = {
       },
       message: {
         type: "string",
-        example: "If the account exists, a reset code will be sent.",
+        example: "Request processed successfully",
       },
     },
   },

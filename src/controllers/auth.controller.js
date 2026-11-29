@@ -1,5 +1,12 @@
-import { registerUser, loginUser, forgotPasswordService, verifyResetCodeService, resetPasswordService, verifyEmailService, } from "../services/auth.service.js";
-
+import {
+  registerUser,
+  loginUser,
+  forgotPasswordService,
+  verifyResetCodeService,
+  resetPasswordService,
+  verifyEmailService,
+  resendVerificationCodeService,
+} from "../services/auth.service.js";
 export const register = async (req, res, next) => {
   try {
     const { fullName, email, password } = req.body;
@@ -36,6 +43,30 @@ export const register = async (req, res, next) => {
     next(error);
   }
 };
+
+
+export const resendVerificationCode = async (req, res, next) => {
+  try {
+    const { email } = req.body;
+
+    if (!email) {
+      return res.status(400).json({
+        success: false,
+        message: "Email is required",
+      });
+    }
+
+    const result = await resendVerificationCodeService(email);
+
+    return res.status(200).json({
+      success: true,
+      message: result.message,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 
 export const verifyEmail = async (req, res, next) => {
   try {
@@ -114,6 +145,7 @@ export const forgotPassword = async (req, res, next) => {
   }
 };
 
+
 export const verifyResetCode = async (req, res, next) => {
   try {
     const { email, code } = req.body;
@@ -125,25 +157,37 @@ export const verifyResetCode = async (req, res, next) => {
       });
     }
 
+    if (!/^\d{6}$/.test(String(code))) {
+      return res.status(400).json({
+        success: false,
+        message: "Reset code must be six digits",
+      });
+    }
+
     const result = await verifyResetCodeService(email, code);
 
     return res.status(200).json({
       success: true,
       message: result.message,
+      data: {
+        resetToken: result.resetToken,
+      },
     });
   } catch (error) {
     next(error);
   }
 };
 
+
+
 export const resetPassword = async (req, res, next) => {
   try {
-    const { email, code, newPassword } = req.body;
+    const { email, newPassword, confirmPassword } = req.body;
 
-    if (!email || !code || !newPassword) {
+    if (!email || !newPassword || !confirmPassword) {
       return res.status(400).json({
         success: false,
-        message: "Email, reset code and new password are required",
+        message: "Email, new password and confirm password are required",
       });
     }
 
@@ -154,10 +198,30 @@ export const resetPassword = async (req, res, next) => {
       });
     }
 
+    if (newPassword !== confirmPassword) {
+      return res.status(400).json({
+        success: false,
+        message: "New password and confirm password do not match",
+      });
+    }
+
+    const authHeader = req.headers.authorization;
+    const resetToken = authHeader?.startsWith("Bearer ")
+      ? authHeader.split(" ")[1]
+      : null;
+
+    if (!resetToken) {
+      return res.status(401).json({
+        success: false,
+        message: "Password reset authorization is required",
+      });
+    }
+
     const result = await resetPasswordService({
       email,
-      code,
       newPassword,
+      confirmPassword,
+      resetToken,
     });
 
     return res.status(200).json({
