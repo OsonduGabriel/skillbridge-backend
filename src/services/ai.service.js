@@ -241,6 +241,16 @@ Return only a valid JSON object with this exact structure:
   "identified_skills": ["Skill 1", "Skill 2"],
   "required_skills": ["Required Skill 1", "Required Skill 2"],
   "skill_gaps": ["Missing Skill 1", "Missing Skill 2"],
+  "skill_importance": [
+    { "skill": "Required Skill 1", "level": "required" },
+    { "skill": "Required Skill 2", "level": "preferred" }
+  ],
+  "partially_demonstrated": [
+    { "skill": "Missing Skill 1", "evidence": "exact words copied from the resume" }
+  ],
+  "transferable_skills": [
+    { "skill": "Skill from identified_skills", "helps_with": "Skill from skill_gaps" }
+  ],
   "recommended_career_path": {
     "target_role": "Target job title",
     "match_percentage": 75,
@@ -289,6 +299,29 @@ SKILL GAPS:
 - Do not introduce unrelated learning recommendations.
 - The backend will independently calculate and verify
   the final skill gaps.
+
+SKILL IMPORTANCE:
+- skill_importance must list each skill in required_skills once.
+- level is "required" for skills the role cannot be done without,
+  "preferred" for skills employers usually ask for but often
+  train on the job, and "nice_to_have" for helpful extras.
+- When unsure, use "required".
+
+PARTIALLY DEMONSTRATED:
+- Include a skill only if it is in skill_gaps and the resume gives
+  some real but incomplete evidence of it (for example one small
+  project, or a tool used briefly).
+- evidence must be a short phrase copied exactly, word for word,
+  from the resume (under 120 characters). Do not paraphrase.
+- If there is no such phrase, leave the skill out. An empty array
+  is fine.
+
+TRANSFERABLE SKILLS:
+- Include a skill only if it is in identified_skills and clearly
+  helps with a specific skill in skill_gaps.
+- skill must be copied from identified_skills and helps_with must
+  be copied from skill_gaps. Do not invent either. An empty array
+  is fine.
 
 CAREER RECOMMENDATION:
 - match_percentage must reflect the candidate's actual

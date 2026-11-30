@@ -1,6 +1,7 @@
 
 import SkillGap, { SKILL_GAP_CAREER_STAGES } from "../models/skillgap.model.js";
 import CV from "../models/cv.model.js";
+import { refreshSkillBreakdown } from "../utils/skillBreakdown.js";
 
 // =====================================================
 // 1. COMMON HELPERS
@@ -456,11 +457,23 @@ const reviewSkillGapSkills = async (
     skillGap.requiredSkills || []
   );
 
+  // Keep the importance labels, but drop partial and transferable entries
+  // that no longer apply. Older analyses have no breakdown and get none.
+  const refreshedBreakdown = refreshSkillBreakdown(
+    previousResult.skill_breakdown,
+    {
+      currentSkills: cleanedSkills,
+      requiredSkills: skillGap.requiredSkills || [],
+      getKey: getSkillKey,
+    }
+  );
+
   await skillGap.update({
     currentSkills: cleanedSkills,
     missingSkills,
     analysisResult: {
       ...previousResult,
+      ...(refreshedBreakdown ? { skill_breakdown: refreshedBreakdown } : {}),
       identified_skills: cleanedSkills,
       skill_gaps: missingSkills,
       original_identified_skills: originalSkills,

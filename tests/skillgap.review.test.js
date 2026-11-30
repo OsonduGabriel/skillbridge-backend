@@ -100,3 +100,34 @@ test("bad input is refused with 400 and nothing is saved", async () => {
   }
   assert.deepEqual(state.gap.currentSkills, ["JavaScript", "Node.js"]);
 });
+
+test("editing skills refreshes the skill breakdown", async () => {
+  state.gap = makeGap({
+    analysisResult: {
+      profile_summary: "Summary",
+      identified_skills: ["JavaScript", "Node.js"],
+      skill_breakdown: {
+        version: 1,
+        importance: [
+          { skill: "JavaScript", level: "required" },
+          { skill: "Node.js", level: "required" },
+          { skill: "SQL", level: "required" },
+          { skill: "Docker", level: "preferred" },
+        ],
+        partial: [{ skill: "SQL", evidence: "wrote a few queries" }],
+        transferable: [{ skill: "Node.js", helpsWith: "Docker" }],
+      },
+    },
+  });
+  const gap = await review(["JavaScript", "sql"]);
+  const breakdown = gap.analysisResult.skill_breakdown;
+  assert.deepEqual(breakdown.partial, []);
+  assert.deepEqual(breakdown.transferable, []);
+  assert.equal(breakdown.importance.find((i) => i.skill === "Docker").level, "preferred");
+});
+
+test("an analysis without a breakdown does not get one when skills are edited", async () => {
+  state.gap = makeGap();
+  const gap = await review(["JavaScript"]);
+  assert.equal("skill_breakdown" in gap.analysisResult, false);
+});

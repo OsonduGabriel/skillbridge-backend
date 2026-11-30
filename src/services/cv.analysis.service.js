@@ -10,6 +10,7 @@ import mammoth from "mammoth";
 import { getCVFromR2 } from "./cv-storage.service.js";
 import CVAnalysis from "../models/cv.analysis.model.js";
 import sanitizePII from "../utils/pii.sanitizer.js";
+import { buildSkillBreakdown } from "../utils/skillBreakdown.js";
 
 import {
   createSkillGap,
@@ -376,11 +377,43 @@ const processGapAnalysis = async ({
       requiredSkills
     );
 
+    // Check the AI's importance, partial-evidence and transferable-skill
+    // suggestions against the user's own skills and CV text. A failure here
+    // must never fail the analysis: the page then shows the plain lists.
+    let skillBreakdown = null;
+
+    try {
+      skillBreakdown = buildSkillBreakdown(
+        {
+          skill_importance: result.skill_importance,
+          partially_demonstrated: result.partially_demonstrated,
+          transferable_skills: result.transferable_skills,
+        },
+        {
+          currentSkills,
+          requiredSkills,
+          resumeText: sanitizedText,
+          getKey: getSkillKey,
+        }
+      );
+    } catch (breakdownError) {
+      console.error("[CV ANALYSIS] Skill breakdown skipped:", breakdownError.message);
+    }
+
+    // Keep only the checked version, not the AI's raw suggestions.
+    const {
+      skill_importance: _skillImportance,
+      partially_demonstrated: _partiallyDemonstrated,
+      transferable_skills: _transferableSkills,
+      ...resultWithoutRawBreakdown
+    } = result;
+
     const normalizedAnalysisResult = {
-      ...result,
+      ...resultWithoutRawBreakdown,
       identified_skills: currentSkills,
       required_skills: requiredSkills,
       skill_gaps: missingSkills,
+      ...(skillBreakdown ? { skill_breakdown: skillBreakdown } : {}),
     };
 
     console.log("[CV ANALYSIS] Skill comparison completed", {
