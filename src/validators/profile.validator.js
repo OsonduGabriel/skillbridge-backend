@@ -10,8 +10,6 @@ export const profileSchema = z
 
     location: z.string().max(120).nullable().optional(),
 
-    profileImage: z.string().max(2048).nullable().optional(),
-
     education: z.string().max(1000).nullable().optional(),
 
     experience: z.string().max(2000).nullable().optional(),

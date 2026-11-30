@@ -39,7 +39,6 @@ export const updateProfile = async (userId, data) => {
     "bio",
     "phone",
     "location",
-    "profileImage",
     "education",
     "experience",
     "careerGoal",

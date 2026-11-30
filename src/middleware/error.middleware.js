@@ -1,5 +1,6 @@
 
 import { UniqueConstraintError, ValidationError } from "sequelize";
+import multer from "multer";
 
 // Global error handling middleware.
 export const errorHandler = (error, req, res, next) => {
@@ -24,6 +25,29 @@ export const errorHandler = (error, req, res, next) => {
     message = error.errors
       .map((item) => item.message)
       .join(", ");
+  }
+  // Handle Multer upload errors.
+  else if (error instanceof multer.MulterError) {
+    statusCode = 400;
+
+    if (error.code === "LIMIT_FILE_SIZE") {
+      statusCode = 413;
+      message = "Image exceeds the maximum allowed size of 5 MB.";
+    } else if (error.code === "LIMIT_FILE_COUNT") {
+      message = "Only one profile image can be uploaded at a time.";
+    } else if (error.code === "LIMIT_UNEXPECTED_FILE") {
+      message = 'Unexpected upload field. Use the field name "image".';
+    } else {
+      message = "Profile image upload failed.";
+    }
+  }
+  // Handle unsupported image formats from the upload middleware.
+  else if (
+    error.message ===
+    "Only JPEG, PNG, and WebP images are allowed."
+  ) {
+    statusCode = 400;
+    message = error.message;
   }
 
   // Ensure the status code is a valid HTTP error status.
