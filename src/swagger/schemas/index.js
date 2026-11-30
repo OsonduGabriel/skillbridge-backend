@@ -12,6 +12,7 @@ import opportunitySchema from "./opportunity.schema.js";
 import matchingSchema from "./matching.schema.js";
 import learningSchema from "./learning.schema.js";
 import certificationSchema from "./certification.schema.js";
+import projectSchema from "./project.schema.js";
 
 
 
@@ -29,5 +30,6 @@ const schemas = {
   ...matchingSchema,
   ...learningSchema,
   ...certificationSchema,
+  ...projectSchema,
 };
 export default schemas;

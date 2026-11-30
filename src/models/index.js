@@ -15,6 +15,8 @@ import Enrollment from "./enrollment.model.js";
 import LessonProgress from "./lesson-progress.model.js";
 import Certification from "./certification.model.js";
 import UserCertification from "./user-certification.model.js";
+import Project from "./project.model.js";
+import ProjectSkill from "./project-skill.model.js";
 
 // ==========================================
 // USER AND ROADMAP RELATIONSHIPS
@@ -179,4 +181,6 @@ export {
   LessonProgress,
   Certification,
   UserCertification,
+  Project,
+  ProjectSkill,
 };

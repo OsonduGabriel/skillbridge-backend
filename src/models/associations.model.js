@@ -12,6 +12,8 @@ import Enrollment from "./enrollment.model.js";
 import LessonProgress from "./lesson-progress.model.js";
 import Certification from "./certification.model.js";
 import UserCertification from "./user-certification.model.js";
+import Project from "./project.model.js";
+import ProjectSkill from "./project-skill.model.js";
 
 // User and Profile relationship
 User.hasOne(Profile, {
@@ -43,6 +45,44 @@ Skill.hasMany(UserSkill, {
 });
 
 UserSkill.belongsTo(Skill, {
+  foreignKey: "skillId",
+  as: "skill",
+});
+
+// ==========================================
+// PROJECT AND SKILL RELATIONSHIPS
+// ==========================================
+
+Project.belongsToMany(Skill, {
+  through: ProjectSkill,
+  foreignKey: "projectId",
+  otherKey: "skillId",
+  as: "skills",
+});
+
+Skill.belongsToMany(Project, {
+  through: ProjectSkill,
+  foreignKey: "skillId",
+  otherKey: "projectId",
+  as: "projects",
+});
+
+Project.hasMany(ProjectSkill, {
+  foreignKey: "projectId",
+  as: "projectSkills",
+});
+
+ProjectSkill.belongsTo(Project, {
+  foreignKey: "projectId",
+  as: "project",
+});
+
+Skill.hasMany(ProjectSkill, {
+  foreignKey: "skillId",
+  as: "projectSkills",
+});
+
+ProjectSkill.belongsTo(Skill, {
   foreignKey: "skillId",
   as: "skill",
 });
@@ -214,5 +254,6 @@ export {
   LessonProgress,
   Certification,
   UserCertification,
+  Project,
+  ProjectSkill,
 };
-

@@ -13,6 +13,7 @@ import skillgapRoutes from "./skillgap.routes.js";
 import matchingRoutes from "./matching.routes.js";
 import learningRoutes from "./learning.routes.js";
 import certificationRoutes from "./certification.routes.js";
+import projectRoutes from "./project.routes.js";
 
 const router = express.Router();
 
@@ -30,6 +31,8 @@ router.use("/profiles", profileRoutes);
 
 // Skills management
 router.use("/skills", skillRoutes);
+
+router.use("/projects", projectRoutes);
 
 // Learning resources and project recommendations
 router.use("/recommendations", recommendationRoutes);

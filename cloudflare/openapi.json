@@ -3207,6 +3207,367 @@
             "$ref": "#/components/schemas/UserCertificate"
           }
         }
+      },
+      "ProjectSkillReference": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "readOnly": true
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "technical",
+              "professional",
+              "industry",
+              "transferable"
+            ]
+          },
+          "ProjectSkill": {
+            "type": "object",
+            "properties": {
+              "isRequired": {
+                "type": "boolean",
+                "example": true
+              }
+            }
+          }
+        }
+      },
+      "Project": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "readOnly": true
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "description": {
+            "type": "string"
+          },
+          "careerField": {
+            "type": "string",
+            "maxLength": 150
+          },
+          "category": {
+            "type": "string",
+            "maxLength": 100,
+            "nullable": true
+          },
+          "projectType": {
+            "type": "string",
+            "enum": [
+              "solo",
+              "team"
+            ],
+            "default": "solo"
+          },
+          "difficulty": {
+            "type": "string",
+            "enum": [
+              "beginner",
+              "intermediate",
+              "advanced"
+            ],
+            "default": "beginner"
+          },
+          "estimatedHours": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "instructions": {
+            "type": "string",
+            "nullable": true
+          },
+          "deliverables": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "example": [
+              "A cleaned dataset",
+              "An interactive dashboard",
+              "A project documentation file"
+            ]
+          },
+          "isActive": {
+            "type": "boolean",
+            "default": true
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectSkillReference"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "description",
+          "careerField",
+          "projectType",
+          "difficulty",
+          "estimatedHours",
+          "deliverables",
+          "isActive",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "CreateProjectRequest": {
+        "type": "object",
+        "required": [
+          "title",
+          "description",
+          "careerField",
+          "estimatedHours"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "description": {
+            "type": "string"
+          },
+          "careerField": {
+            "type": "string",
+            "maxLength": 150,
+            "example": "Data & Artificial Intelligence"
+          },
+          "category": {
+            "type": "string",
+            "maxLength": 100,
+            "nullable": true
+          },
+          "projectType": {
+            "type": "string",
+            "enum": [
+              "solo",
+              "team"
+            ],
+            "default": "solo"
+          },
+          "difficulty": {
+            "type": "string",
+            "enum": [
+              "beginner",
+              "intermediate",
+              "advanced"
+            ],
+            "default": "beginner"
+          },
+          "estimatedHours": {
+            "type": "integer",
+            "minimum": 1,
+            "example": 20
+          },
+          "instructions": {
+            "type": "string",
+            "nullable": true
+          },
+          "deliverables": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "skillIds": {
+            "type": "array",
+            "description": "IDs of existing active skills associated with this project.",
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "example": [
+              1,
+              2,
+              3
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "UpdateProjectRequest": {
+        "type": "object",
+        "description": "Only supplied fields are updated. Supply skillIds to replace the project's associated skills.",
+        "minProperties": 1,
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "description": {
+            "type": "string"
+          },
+          "careerField": {
+            "type": "string",
+            "maxLength": 150
+          },
+          "category": {
+            "type": "string",
+            "maxLength": 100,
+            "nullable": true
+          },
+          "projectType": {
+            "type": "string",
+            "enum": [
+              "solo",
+              "team"
+            ]
+          },
+          "difficulty": {
+            "type": "string",
+            "enum": [
+              "beginner",
+              "intermediate",
+              "advanced"
+            ]
+          },
+          "estimatedHours": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "instructions": {
+            "type": "string",
+            "nullable": true
+          },
+          "deliverables": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "skillIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProjectResponse": {
+        "type": "object",
+        "required": [
+          "success",
+          "message",
+          "data"
+        ],
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": true
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Project"
+          }
+        }
+      },
+      "ProjectListResponse": {
+        "type": "object",
+        "required": [
+          "success",
+          "message",
+          "data"
+        ],
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": true
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "items",
+              "pagination"
+            ],
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Project"
+                }
+              },
+              "pagination": {
+                "type": "object",
+                "required": [
+                  "page",
+                  "limit",
+                  "total",
+                  "totalPages"
+                ],
+                "properties": {
+                  "page": {
+                    "type": "integer"
+                  },
+                  "limit": {
+                    "type": "integer"
+                  },
+                  "total": {
+                    "type": "integer"
+                  },
+                  "totalPages": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "ProjectDeleteResponse": {
+        "type": "object",
+        "required": [
+          "success",
+          "message",
+          "data"
+        ],
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": true
+          },
+          "message": {
+            "type": "string",
+            "example": "Project deactivated successfully"
+          },
+          "data": {
+            "type": "object",
+            "nullable": true,
+            "example": null
+          }
+        }
       }
     },
     "parameters": {
@@ -3591,6 +3952,78 @@
           },
           "404": {
             "description": "Skill-gap analysis not found"
+          }
+        }
+      }
+    },
+    "/api/v1/skill-gaps/{skillGapId}/skills": {
+      "put": {
+        "summary": "Save the user's corrected CV skills and recalculate the gaps",
+        "description": "Replaces the skills read from the CV with the list the user checked. Skills missing from the original reading are recorded as added by the user. The skills to develop are recalculated with a fixed comparison (no AI). The analysis must already be completed.\n",
+        "tags": [
+          "Skill Gap"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "skillGapId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "currentSkills"
+                ],
+                "properties": {
+                  "currentSkills": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "items": {
+                      "type": "string",
+                      "maxLength": 100
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Skills updated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillGapResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid skills"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "404": {
+            "description": "Skill-gap analysis not found"
+          },
+          "409": {
+            "description": "The analysis is not completed yet"
           }
         }
       }
@@ -4388,6 +4821,321 @@
           },
           "500": {
             "description": "Failed to retrieve recommendation."
+          }
+        }
+      }
+    },
+    "/api/v1/projects": {
+      "get": {
+        "summary": "List practical projects",
+        "description": "Retrieve active projects with optional search, career field, project type, difficulty, skill, and pagination filters.",
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 10
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Search project titles and descriptions."
+          },
+          {
+            "in": "query",
+            "name": "careerField",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Filter by career field."
+          },
+          {
+            "in": "query",
+            "name": "projectType",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "solo",
+                "team"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "difficulty",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "beginner",
+                "intermediate",
+                "advanced"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "skill",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Filter projects by an associated skill name."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Projects retrieved successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query parameters."
+          },
+          "401": {
+            "description": "Authentication required."
+          }
+        }
+      },
+      "post": {
+        "summary": "Create a practical project",
+        "description": "Add a solo or team-based project to the catalogue. Admin access is required.",
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateProjectRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Project created successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid project data or skill IDs."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Admin access required."
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{id}": {
+      "get": {
+        "summary": "Get a project by ID",
+        "description": "Retrieve an active project and its associated skills.",
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "UUID of the project."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Project retrieved successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "404": {
+            "description": "Project not found."
+          }
+        }
+      },
+      "patch": {
+        "summary": "Update a project",
+        "description": "Update project details or replace its associated skills. Admin access is required.",
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "UUID of the project."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProjectRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Project updated successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid project ID or update data."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Admin access required."
+          },
+          "404": {
+            "description": "Project not found."
+          }
+        }
+      },
+      "delete": {
+        "summary": "Deactivate a project",
+        "description": "Soft-delete a project by marking it inactive. Admin access is required.",
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "UUID of the project."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Project deactivated successfully.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectDeleteResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Admin access required."
+          },
+          "404": {
+            "description": "Project not found."
+          }
+        }
+      }
+    },
+    "/api/v1/projects/recommendations": {
+      "get": {
+        "summary": "Get personalized project recommendations",
+        "description": "Recommend practical projects based on the authenticated user's latest completed skill-gap analysis, current skills, career goal, and career stage.",
+        "tags": [
+          "Projects"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Project recommendations retrieved successfully."
+          },
+          "400": {
+            "description": "No completed skill-gap analysis or current skills found."
+          },
+          "401": {
+            "description": "Authentication required."
           }
         }
       }
@@ -6219,6 +6967,10 @@
     {
       "name": "Recommendations",
       "description": "Browse and retrieve personalized learning and career recommendations"
+    },
+    {
+      "name": "Projects",
+      "description": "Practical solo and team-based project catalogue"
     },
     {
       "name": "Progress",
