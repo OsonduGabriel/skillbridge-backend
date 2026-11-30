@@ -335,6 +335,7 @@ const normalizeSearchText = (value) => {
   return String(value || "")
     .toLowerCase()
     .replace(/\bnode\.js\b/g, "nodejs")
+    .replace(/\breact\.js\b/g, "reactjs")
     .replace(/\bexpress\.js\b/g, "expressjs")
     .replace(/[^a-z0-9+#]+/g, " ")
     .trim()
@@ -478,13 +479,19 @@ export const getPersonalizedRecommendations = async (userId) => {
 
   // Use missing skills when a completed analysis exists.
   // Otherwise, provide career-based recommendations.
-  const missingSkills = [
-    ...new Set(
-      (skillGap?.missingSkills || [])
-        .map(normalizeSkill)
-        .filter(Boolean)
-    ),
-  ];
+  // The spaceless key (normalizeSkill) is used only to remove duplicates and
+  // to match the skills table. Course text matching and the response use the
+  // readable name, so "Data Analysis" is searched as two words.
+  const missingSkillsByKey = new Map();
+
+  for (const raw of skillGap?.missingSkills || []) {
+    const key = normalizeSkill(raw);
+    if (!key || missingSkillsByKey.has(key)) continue;
+    missingSkillsByKey.set(key, raw.trim().replace(/\s+/g, " "));
+  }
+
+  const missingSkillKeys = [...missingSkillsByKey.keys()];
+  const missingSkills = [...missingSkillsByKey.values()];
 
   // Find catalogue skills matching the user's missing skills.
   const skills = await Skill.findAll({
@@ -495,7 +502,7 @@ export const getPersonalizedRecommendations = async (userId) => {
   });
 
   const matchingSkills = skills.filter((skill) =>
-    missingSkills.includes(normalizeSkill(skill.name))
+    missingSkillKeys.includes(normalizeSkill(skill.name))
   );
 
   const skillIds = matchingSkills.map((skill) => skill.id);
@@ -659,6 +666,12 @@ export const getPersonalizedRecommendations = async (userId) => {
     })
     .filter(Boolean)
     .sort((a, b) => {
+      // Courses from the target field come first. Another field's course
+      // (shown only because its title names a missing skill) follows.
+      if (a.matchesCareerField !== b.matchesCareerField) {
+        return a.matchesCareerField ? -1 : 1;
+      }
+
       if (b.relevanceScore !== a.relevanceScore) {
         return b.relevanceScore - a.relevanceScore;
       }
