@@ -81,8 +81,89 @@ const normalizeSkills = (skills = []) => {
   ];
 };
 
+// Readable names for skills, taken from the listing's own wording, so the
+// explanation says "Node.js" and not the comparison key "nodejs".
+const buildSkillLabels = (opportunity) => {
+  const labels = new Map();
+
+  for (const list of [
+    opportunity.requiredSkills,
+    opportunity.preferredSkills,
+  ]) {
+    if (!Array.isArray(list)) continue;
+
+    for (const skill of list) {
+      const key = normalizeSkill(skill);
+
+      if (key && !labels.has(key)) {
+        labels.set(key, skill.trim().replace(/\s+/g, " "));
+      }
+    }
+  }
+
+  return labels;
+};
+
+// "A", "A and B", "A, B and C", or "A, B, C, D and 2 more".
+const joinSkillNames = (names, limit = 4) => {
+  const shown = names.slice(0, limit);
+  const extra = names.length - shown.length;
+
+  if (extra > 0) return `${shown.join(", ")} and ${extra} more`;
+  if (shown.length <= 1) return shown[0] || "";
+
+  return `${shown.slice(0, -1).join(", ")} and ${shown.at(-1)}`;
+};
+
+// Say why the job fits first, naming real skills, then what to develop.
+// Names come only from the user's skills and the listing: nothing is added.
+const buildExplanation = ({
+  hasSkillLists,
+  hasRequired,
+  matched,
+  matchedRequired,
+  missingRequired,
+  missingPreferred,
+}) => {
+  if (!hasSkillLists) {
+    return (
+      "This listing does not include enough skill details to calculate " +
+      "a match. Open the listing to check its requirements."
+    );
+  }
+
+  const parts = [];
+
+  if (matched.length === 0) {
+    parts.push("None of the skills listed for this role are in your skills yet.");
+  } else if (hasRequired && missingRequired.length === 0) {
+    parts.push(
+      `You have every skill this role requires: ${joinSkillNames(matchedRequired)}.`
+    );
+  } else {
+    parts.push(
+      `You have ${joinSkillNames(matched)}, which this role asks for.`
+    );
+  }
+
+  if (missingRequired.length > 0) {
+    parts.push(
+      `To strengthen your fit, develop ${joinSkillNames(missingRequired)}.`
+    );
+  } else if (missingPreferred.length > 0) {
+    parts.push(
+      `Preferred skills you could add: ${joinSkillNames(missingPreferred)}.`
+    );
+  }
+
+  return parts.join(" ");
+};
+
 // Calculate the match score for one opportunity.
 const calculateMatch = (userSkills, opportunity) => {
+  const labels = buildSkillLabels(opportunity);
+  const labelOf = (key) => labels.get(key) || key;
+
   const requiredSkills = normalizeSkills(
     opportunity.requiredSkills
   );
@@ -137,25 +218,25 @@ const calculateMatch = (userSkills, opportunity) => {
       ...matchedRequiredSkills,
       ...matchedPreferredSkills,
     ]),
-  ];
+  ].map(labelOf);
 
   const missingSkills = [
     ...new Set([
       ...missingRequiredSkills,
       ...missingPreferredSkills,
     ]),
-  ];
+  ].map(labelOf);
 
   const matchPercentage = Math.round(score);
 
-  const explanation =
-    `You match ${matchedRequiredSkills.length} of ` +
-    `${requiredSkills.length} required skills and ` +
-    `${matchedPreferredSkills.length} of ` +
-    `${preferredSkills.length} preferred skills. ` +
-    (missingRequiredSkills.length > 0
-      ? `Required skills to develop: ${missingRequiredSkills.join(", ")}.`
-      : "You have all the listed required skills.");
+  const explanation = buildExplanation({
+    hasSkillLists: requiredSkills.length + preferredSkills.length > 0,
+    hasRequired: requiredSkills.length > 0,
+    matched: matchedSkills,
+    matchedRequired: matchedRequiredSkills.map(labelOf),
+    missingRequired: missingRequiredSkills.map(labelOf),
+    missingPreferred: missingPreferredSkills.map(labelOf),
+  });
 
   return {
     matchPercentage,

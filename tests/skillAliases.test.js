@@ -45,5 +45,6 @@ test("a Jooble-style skill list scores against CV skills", () => {
   });
 
   assert.equal(match.matchPercentage, 67);
-  assert.deepEqual(match.matchedSkills, ["sql", "excel"]);
+  // Names now follow the listing's wording, not the comparison key.
+  assert.deepEqual(match.matchedSkills, ["SQL", "Excel"]);
 });
