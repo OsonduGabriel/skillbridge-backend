@@ -4,7 +4,7 @@ import { Op } from "sequelize";
 import Matching from "../models/matching.model.js";
 import Opportunity from "../models/opportunity.model.js";
 import SkillGap from "../models/skillgap.model.js";
-import { isRelevantMatch } from "../utils/matchRelevance.js";
+import { describeMatch } from "../utils/matchRelevance.js";
 
 // Create an error with an HTTP status code.
 const createError = (message, statusCode) => {
@@ -273,13 +273,12 @@ export const generateCareerMatches = async (userId) => {
 
     results.push({
       ...savedMatch.toJSON(),
-      isRelevant: isRelevantMatch({
+      ...describeMatch({
         matchPercentage: match.matchPercentage,
         targetJobTitle: skillGap.targetJobTitle,
         opportunityTitle: opportunity.title,
         workMode: opportunity.workMode,
         location: opportunity.location,
-        checkLocation: true,
       }),
       opportunity: opportunity.toJSON(),
     });
@@ -329,13 +328,12 @@ export const getUserCareerMatches = async (userId) => {
 
     return {
       ...match,
-      isRelevant: isRelevantMatch({
+      ...describeMatch({
         matchPercentage: match.matchPercentage,
         targetJobTitle: latestSkillGap?.targetJobTitle,
         opportunityTitle: match.opportunity?.title,
         workMode: match.opportunity?.workMode,
         location: match.opportunity?.location,
-        checkLocation: true,
       }),
     };
   });

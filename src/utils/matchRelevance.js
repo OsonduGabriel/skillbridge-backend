@@ -113,6 +113,17 @@ export const isLocationOpenToNigeria = ({ workMode, location } = {}) => {
   return inNigeria;
 };
 
+// What the Opportunities page needs to order listings: close matches first,
+// then other jobs that fit the user's goal, then other usable jobs.
+export const describeMatch = (details) => ({
+  isRelevant: isRelevantMatch({ ...details, checkLocation: true }),
+  isGoalMatch: isRelatedTitle(
+    details.targetJobTitle,
+    details.opportunityTitle
+  ),
+  isOpenToNigeria: isLocationOpenToNigeria(details),
+});
+
 export const isRelevantMatch = ({
   matchPercentage,
   targetJobTitle,

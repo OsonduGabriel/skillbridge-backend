@@ -55,6 +55,9 @@ const inferCareerField = (targetJobTitle = "") => {
         "cloud engineer",
         "qa engineer",
         "test engineer",
+        "software tester",
+        "android developer",
+        "ios developer",
       ],
     },
     {
@@ -98,6 +101,10 @@ const inferCareerField = (targetJobTitle = "") => {
         "business manager",
         "project manager",
         "product manager",
+        "product owner",
+        "product operator",
+        "product operations",
+        "product lead",
         "operations manager",
         "entrepreneur",
       ],
@@ -182,10 +189,16 @@ const inferCareerField = (targetJobTitle = "") => {
     },
   ];
 
+  // Short keywords must be whole words, so "ui" does not match
+  // "recruiter" or "builder".
+  const mentions = (keyword) =>
+    keyword.length <= 3
+      ? new RegExp(`(^|[^a-z])${keyword}([^a-z]|$)`).test(role)
+      : role.includes(keyword);
+
   return (
-    careerFields.find(({ keywords }) =>
-      keywords.some((keyword) => role.includes(keyword))
-    )?.field || null
+    careerFields.find(({ keywords }) => keywords.some(mentions))
+      ?.field || null
   );
 };
 
@@ -449,14 +462,19 @@ export const getPersonalizedRecommendations = async (userId) => {
     profile?.industryFocus ||
     null;
 
-  const targetField =
-    inferCareerField(targetRole || "") ||
-    Object.keys(careerFocusKeywords).find(
-      (field) =>
-        field.toLowerCase() ===
-        (profile?.industryFocus || "").trim().toLowerCase()
-    ) ||
-    null;
+  // The industry is only used when there is no job title. An unrecognised
+  // title must not fall back to it: a product role with a technology
+  // industry would be given software development courses.
+  const jobTitle =
+    skillGap?.targetJobTitle || profile?.targetJobTitle || null;
+
+  const targetField = jobTitle
+    ? inferCareerField(jobTitle)
+    : Object.keys(careerFocusKeywords).find(
+        (field) =>
+          field.toLowerCase() ===
+          (profile?.industryFocus || "").trim().toLowerCase()
+      ) || null;
 
   // Use missing skills when a completed analysis exists.
   // Otherwise, provide career-based recommendations.
@@ -551,8 +569,10 @@ export const getPersonalizedRecommendations = async (userId) => {
 
 
 
-  // Match courses using missing skills, career focus topics,
-  // and the user's target career field.
+  // Show courses from the target career field. A course outside that field
+  // is shown only when its title names a missing skill: one passing mention
+  // in a lesson is not enough. Missing skills and career topics then rank
+  // the courses that are shown.
   const focusKeywords = targetField
     ? careerFocusKeywords[targetField] || []
     : [];
@@ -574,11 +594,11 @@ export const getPersonalizedRecommendations = async (userId) => {
         courseData.field?.trim().toLowerCase() ===
         targetField.toLowerCase();
 
-      if (
-        !matchesCareerField &&
-        matchedSkills.length === 0 &&
-        matchedFocusTopics.length === 0
-      ) {
+      const titleNamesMissingSkill = matchedSkills.some((skill) =>
+        courseMatchesSkill({ title: courseData.title }, skill)
+      );
+
+      if (!matchesCareerField && !titleNamesMissingSkill) {
         return null;
       }
       const hasSkillGap = missingSkills.length > 0;

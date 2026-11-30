@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import {
   isLocationOpenToNigeria,
+  describeMatch,
   isRelevantMatch,
 } from "../src/utils/matchRelevance.js";
 
@@ -76,4 +77,31 @@ test("score and title rules still apply", () => {
     isRelevantMatch({ ...base, matchPercentage: 90, opportunityTitle: "Chef" }),
     false
   );
+});
+
+test("describeMatch separates goal fit, location and close match", () => {
+  const base = {
+    matchPercentage: 20,
+    targetJobTitle: "Product Manager",
+    opportunityTitle: "Senior Product Manager",
+    workMode: "remote",
+    location: "Global",
+  };
+
+  assert.deepEqual(describeMatch(base), {
+    isRelevant: false,
+    isGoalMatch: true,
+    isOpenToNigeria: true,
+  });
+  assert.deepEqual(describeMatch({ ...base, matchPercentage: 80, location: "USA" }), {
+    isRelevant: false,
+    isGoalMatch: true,
+    isOpenToNigeria: false,
+  });
+  assert.deepEqual(describeMatch({ ...base, matchPercentage: 80, opportunityTitle: "Chef" }), {
+    isRelevant: false,
+    isGoalMatch: false,
+    isOpenToNigeria: true,
+  });
+  assert.equal(describeMatch({ ...base, matchPercentage: 40 }).isRelevant, true);
 });
