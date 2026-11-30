@@ -369,6 +369,110 @@ const completeSkillGapAnalysis = async (
 };
 
 // =====================================================
+// 7b. REVIEW AND CORRECT THE SKILLS READ FROM THE CV
+// =====================================================
+
+const MAX_REVIEWED_SKILLS = 100;
+const MAX_SKILL_NAME_LENGTH = 100;
+
+// The user checks the skills found in their CV: removes wrong ones and adds
+// missing ones. The gaps are recalculated with the same fixed comparison
+// used everywhere else (no AI). Skills the user adds are recorded so they
+// can be shown as "added by you".
+const reviewSkillGapSkills = async (
+  skillGapId,
+  userId,
+  { currentSkills } = {}
+) => {
+  const skillGap = await getSkillGapById(skillGapId, userId);
+
+  if (!skillGap) {
+    return null;
+  }
+
+  if (skillGap.status !== "completed") {
+    throw createError(
+      "Your CV analysis must be finished before you can review its skills.",
+      409
+    );
+  }
+
+  if (currentSkills === undefined) {
+    throw createError("currentSkills is required.", 400);
+  }
+
+  validateSkills(currentSkills, "currentSkills");
+
+  const seen = new Set();
+  const cleanedSkills = [];
+
+  for (const raw of currentSkills) {
+    const name = raw.trim().replace(/\s+/g, " ");
+    const key = getSkillKey(name);
+
+    if (!key || seen.has(key)) continue;
+
+    if (name.length > MAX_SKILL_NAME_LENGTH) {
+      throw createError(
+        `Each skill must be ${MAX_SKILL_NAME_LENGTH} characters or fewer.`,
+        400
+      );
+    }
+
+    seen.add(key);
+    cleanedSkills.push(name);
+  }
+
+  if (cleanedSkills.length > MAX_REVIEWED_SKILLS) {
+    throw createError(
+      `You can list up to ${MAX_REVIEWED_SKILLS} skills.`,
+      400
+    );
+  }
+
+  const previousResult =
+    skillGap.analysisResult &&
+    typeof skillGap.analysisResult === "object" &&
+    !Array.isArray(skillGap.analysisResult)
+      ? skillGap.analysisResult
+      : {};
+
+  // Remember what the CV reading originally found, so a skill is marked
+  // "added by you" only when it was not in that first list.
+  const originalSkills = Array.isArray(
+    previousResult.original_identified_skills
+  )
+    ? previousResult.original_identified_skills
+    : skillGap.currentSkills || [];
+
+  const originalKeys = new Set(originalSkills.map(getSkillKey));
+
+  const userAddedSkills = cleanedSkills.filter(
+    (skill) => !originalKeys.has(getSkillKey(skill))
+  );
+
+  const missingSkills = calculateMissingSkills(
+    cleanedSkills,
+    skillGap.requiredSkills || []
+  );
+
+  await skillGap.update({
+    currentSkills: cleanedSkills,
+    missingSkills,
+    analysisResult: {
+      ...previousResult,
+      identified_skills: cleanedSkills,
+      skill_gaps: missingSkills,
+      original_identified_skills: originalSkills,
+      user_added_skills: userAddedSkills,
+      skills_reviewed_by_user: true,
+    },
+  });
+
+  return skillGap;
+};
+
+// =====================================================
 // 8. MARK ANALYSIS AS FAILED
 // =====================================================
 
@@ -403,5 +507,6 @@ export {
   updateSkillGap,
   deleteSkillGap,
   completeSkillGapAnalysis,
+  reviewSkillGapSkills,
   failSkillGapAnalysis,
 };

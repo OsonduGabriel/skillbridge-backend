@@ -1,5 +1,5 @@
 
-import {createSkillGap, getUserSkillGaps, getSkillGapById, updateSkillGap, deleteSkillGap} from "../services/skillgap.service.js";
+import {createSkillGap, getUserSkillGaps, getSkillGapById, updateSkillGap, deleteSkillGap, reviewSkillGapSkills} from "../services/skillgap.service.js";
 
 // Create a new skill-gap analysis
 const createSkillGapController = async (req, res, next) => {
@@ -87,6 +87,35 @@ const updateSkillGapController = async (req, res, next) => {
   }
 };
 
+// Save the user's corrections to the skills read from their CV
+const reviewSkillGapSkillsController = async (req, res, next) => {
+  try {
+    const userId = req.user.id;
+    const { skillGapId } = req.params;
+
+    const skillGap = await reviewSkillGapSkills(
+      skillGapId,
+      userId,
+      req.body || {}
+    );
+
+    if (!skillGap) {
+      return res.status(404).json({
+        success: false,
+        message: "Skill-gap analysis not found.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Skills updated successfully.",
+      data: skillGap,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 // Delete an existing skill-gap analysis
 const removeSkillGap = async (req, res, next) => {
   try {
@@ -111,4 +140,4 @@ const removeSkillGap = async (req, res, next) => {
   }
 };
 
-export {createSkillGapController, getMySkillGaps, getSkillGap, updateSkillGapController, removeSkillGap};
+export {createSkillGapController, getMySkillGaps, getSkillGap, updateSkillGapController, reviewSkillGapSkillsController, removeSkillGap};
