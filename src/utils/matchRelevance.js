@@ -58,6 +58,30 @@ export const isRelatedTitle = (targetJobTitle, opportunityTitle) => {
   return fieldWords.some((word) => jobWords.has(word));
 };
 
+// How much of the user's career-path title appears in the job's title, 0 to
+// 100. It uses the same field words as isRelatedTitle: a title that shares
+// none of them scores 0, one that shares all of them scores 100.
+// "Product Manager" against "Senior Product Manager" is 100; against
+// "Marketing Manager" it is 0.
+export const roleFitPercentage = (targetJobTitle, opportunityTitle) => {
+  const targetWords = titleWords(targetJobTitle);
+  const jobWords = new Set(titleWords(opportunityTitle));
+
+  if (targetWords.length === 0 || jobWords.size === 0) return 0;
+
+  const fieldWords = targetWords.filter(
+    (word) => !GENERIC_TITLE_WORDS.has(word)
+  );
+
+  const words = fieldWords.length === 0 ? targetWords : fieldWords;
+  const found = words.filter((word) => jobWords.has(word)).length;
+
+  // A target made only of general words must appear in full.
+  if (fieldWords.length === 0) return found === words.length ? 100 : 0;
+
+  return Math.round((found / words.length) * 100);
+};
+
 // ---------- location ----------
 
 const NIGERIAN_PLACES = [

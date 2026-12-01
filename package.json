@@ -10,7 +10,7 @@
     "seed:opportunities": "node scripts/seed-opportunities.js",
     "aggregate:opportunities": "node scripts/aggregate-opportunities.js",
     "preview:skills": "node scripts/preview-opportunity-skills.js",
-    "test:jooble": "node --experimental-test-module-mocks --test tests/jooble.source.test.js tests/jooble.aggregation.test.js tests/skillExtraction.test.js tests/skillAliases.test.js tests/himalayas.source.test.js tests/jobicy.source.test.js tests/matchRelevance.test.js tests/opportunitySkills.test.js tests/recommendation.service.test.js tests/skillgap.review.test.js tests/matching.explanation.test.js tests/skillBreakdown.test.js tests/opportunityClassification.test.js tests/opportunity.eligibility.test.js tests/careerPathDiscovery.test.js tests/verifiedJobsSheet.test.js",
+    "test:jooble": "node --experimental-test-module-mocks --test tests/jooble.source.test.js tests/jooble.aggregation.test.js tests/skillExtraction.test.js tests/skillAliases.test.js tests/himalayas.source.test.js tests/jobicy.source.test.js tests/matchRelevance.test.js tests/opportunitySkills.test.js tests/recommendation.service.test.js tests/skillgap.review.test.js tests/matching.explanation.test.js tests/skillBreakdown.test.js tests/opportunityClassification.test.js tests/opportunity.eligibility.test.js tests/careerPathDiscovery.test.js tests/verifiedJobsSheet.test.js tests/roleFitMatch.test.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "repository": {

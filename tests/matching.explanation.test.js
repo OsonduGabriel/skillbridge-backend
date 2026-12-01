@@ -22,9 +22,12 @@ model("../src/models/skillgap.model.js", { findOne: async () => state.gap }, {
 
 const { generateCareerMatches } = await import("../src/services/matching.service.js");
 
+// The title shares no words with the user's career path, so these tests keep
+// checking the skills wording and the skills part (60%) of the score only. Title fit is covered in
+// tests/roleFitMatch.test.js.
 const job = (requiredSkills, preferredSkills = []) => ({
   id: "o1",
-  title: "Backend Developer",
+  title: "Warehouse Operations Lead",
   workMode: "remote",
   location: "Anywhere",
   requiredSkills,
@@ -50,7 +53,7 @@ test("explanation names the skills the user has, then what to develop", async ()
     match.explanation,
     "You have JavaScript and Node.js, which this role asks for. To strengthen your fit, develop SQL and Docker."
   );
-  assert.equal(match.matchPercentage, 50);
+  assert.equal(match.matchPercentage, 30); // 50% skills * 0.6, no title fit
 });
 
 test("skill names use the listing's wording, not the comparison key", async () => {
@@ -91,7 +94,7 @@ test("a listing with no skills is unscored and makes no match claim", async () =
   assert.doesNotMatch(match.explanation, /every skill|You have all/);
 });
 
-test("the score is unchanged by the new wording", async () => {
+test("with no title fit, skills carry 60% of the score", async () => {
   const match = await matchFor(["A1", "B2"], ["A1", "B2", "C3", "D4"], ["E5", "F6"]);
-  assert.equal(match.matchPercentage, 40); // 2/4 * 80 + 0/2 * 20
+  assert.equal(match.matchPercentage, 24); // (2/4 * 80 + 0/2 * 20) * 0.6
 });

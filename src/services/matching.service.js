@@ -4,7 +4,13 @@ import { Op } from "sequelize";
 import Matching from "../models/matching.model.js";
 import Opportunity from "../models/opportunity.model.js";
 import SkillGap from "../models/skillgap.model.js";
-import { describeMatch } from "../utils/matchRelevance.js";
+import { describeMatch, roleFitPercentage } from "../utils/matchRelevance.js";
+
+// A match is 60% skills and 40% how well the job title fits the user's
+// chosen career path, so a user is not shown 0% for a job in her own role
+// only because she lacks its listed skills.
+const SKILLS_WEIGHT = 0.6;
+const ROLE_WEIGHT = 0.4;
 
 // Create an error with an HTTP status code.
 const createError = (message, statusCode) => {
@@ -124,15 +130,32 @@ const buildExplanation = ({
   matchedRequired,
   missingRequired,
   missingPreferred,
+  roleFit = 0,
+  targetJobTitle = "",
 }) => {
+  const roleSentence =
+    roleFit >= 100
+      ? `Your career path (${targetJobTitle}) matches this job's title.`
+      : roleFit > 0
+        ? `Your career path (${targetJobTitle}) partly matches this job's title.`
+        : "";
+
   if (!hasSkillLists) {
+    if (roleSentence) {
+      return (
+        `${roleSentence} This listing does not include skill details, ` +
+        "so the match is based on the job title only. Open the listing " +
+        "to check its requirements."
+      );
+    }
+
     return (
       "This listing does not include enough skill details to calculate " +
       "a match. Open the listing to check its requirements."
     );
   }
 
-  const parts = [];
+  const parts = roleSentence ? [roleSentence] : [];
 
   if (matched.length === 0) {
     parts.push("None of the skills listed for this role are in your skills yet.");
@@ -160,7 +183,7 @@ const buildExplanation = ({
 };
 
 // Calculate the match score for one opportunity.
-const calculateMatch = (userSkills, opportunity) => {
+const calculateMatch = (userSkills, opportunity, targetJobTitle = "") => {
   const labels = buildSkillLabels(opportunity);
   const labelOf = (key) => labels.get(key) || key;
 
@@ -227,9 +250,20 @@ const calculateMatch = (userSkills, opportunity) => {
     ]),
   ].map(labelOf);
 
-  const matchPercentage = Math.round(score);
+  // Without a career path (older callers) the score stays skills-only.
+  const roleFit = targetJobTitle
+    ? roleFitPercentage(targetJobTitle, opportunity.title)
+    : 0;
+
+  const matchPercentage = Math.round(
+    targetJobTitle
+      ? score * SKILLS_WEIGHT + roleFit * ROLE_WEIGHT
+      : score
+  );
 
   const explanation = buildExplanation({
+    roleFit,
+    targetJobTitle,
     hasSkillLists: requiredSkills.length + preferredSkills.length > 0,
     hasRequired: requiredSkills.length > 0,
     matched: matchedSkills,
@@ -327,7 +361,11 @@ export const generateCareerMatches = async (userId) => {
   const results = [];
 
   for (const opportunity of opportunities) {
-    const match = calculateMatch(userSkills, opportunity);
+    const match = calculateMatch(
+      userSkills,
+      opportunity,
+      skillGap.targetJobTitle
+    );
 
     const matchData = {
       userId,
@@ -404,13 +442,29 @@ export const getUserCareerMatches = async (userId) => {
     order: [["createdAt", "DESC"]],
   });
 
-  return matches.map((savedMatch) => {
+  const userSkills = normalizeSkills(latestSkillGap?.currentSkills || []);
+
+  const rescored = matches.map((savedMatch) => {
     const match = savedMatch.toJSON();
 
+    // Scores are worked out again on each read from the current skills,
+    // career path and listing, so a change to the scoring (or to the
+    // user's path) shows at once without regenerating matches.
+    const fresh =
+      match.opportunity && userSkills.length > 0 && latestSkillGap
+        ? calculateMatch(
+            userSkills,
+            match.opportunity,
+            latestSkillGap.targetJobTitle
+          )
+        : null;
+
+    const current = fresh ? { ...match, ...fresh } : match;
+
     return {
-      ...match,
+      ...current,
       ...describeMatch({
-        matchPercentage: match.matchPercentage,
+        matchPercentage: current.matchPercentage,
         targetJobTitle: latestSkillGap?.targetJobTitle,
         opportunityTitle: match.opportunity?.title,
         workMode: match.opportunity?.workMode,
@@ -418,6 +472,8 @@ export const getUserCareerMatches = async (userId) => {
       }),
     };
   });
+
+  return rescored.sort((a, b) => b.matchPercentage - a.matchPercentage);
 };
 
 // Retain the existing function name for compatibility with
