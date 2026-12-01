@@ -30,6 +30,42 @@ export const generateRoadmap = async (req, res, next) => {
   }
 };
 
+// Rebuild a roadmap from the skill gap's current skills.
+// Started and finished tasks are kept.
+export const regenerateRoadmap = async (req, res, next) => {
+  try {
+    const roadmap = await roadmapService.regenerateRoadmap(
+      req.user.id,
+      req.params.id
+    );
+
+    const data = roadmap.toJSON();
+    const tasks = data.tasks || [];
+
+    const tasksByPhase = { 30: [], 60: [], 90: [] };
+
+    for (const task of tasks) {
+      const phase = Number(task.phase);
+
+      if (tasksByPhase[phase]) {
+        tasksByPhase[phase].push(task);
+      }
+    }
+
+    data.tasks = tasks;
+    data.tasksByPhase = tasksByPhase;
+
+    return successResponse(
+      res,
+      200,
+      "Roadmap updated successfully",
+      data
+    );
+  } catch (error) {
+    next(error);
+  }
+};
+
 // Retrieve all roadmaps belonging to the authenticated user.
 export const listRoadmaps = async (req, res, next) => {
   try {

@@ -131,3 +131,22 @@ test("an analysis without a breakdown does not get one when skills are edited", 
   const gap = await review(["JavaScript"]);
   assert.equal("skill_breakdown" in gap.analysisResult, false);
 });
+
+test("changing the skills flags the roadmap as outdated", async () => {
+  state.gap = makeGap();
+  const gap = await review(["JavaScript", "Node.js", "SQL"]);
+  assert.equal(gap.analysisResult.roadmap_outdated, true);
+});
+
+test("saving the same skills does not flag the roadmap", async () => {
+  state.gap = makeGap();
+  const gap = await review(["node.js", "JavaScript"]);
+  assert.equal("roadmap_outdated" in gap.analysisResult, false);
+});
+
+test("the flag stays set when a later save changes nothing", async () => {
+  state.gap = makeGap();
+  await review(["JavaScript"]);
+  const gap = await review(["JavaScript"]);
+  assert.equal(gap.analysisResult.roadmap_outdated, true);
+});

@@ -468,11 +468,23 @@ const reviewSkillGapSkills = async (
     }
   );
 
+  // The roadmap was built from the earlier skills. When the skills really
+  // changed, flag it so the pages can offer to update it. The flag lives in
+  // the analysis JSON, so no database change is needed.
+  const previousKeys = new Set(
+    (skillGap.currentSkills || []).map(getSkillKey)
+  );
+
+  const skillsChanged =
+    previousKeys.size !== seen.size ||
+    [...seen].some((key) => !previousKeys.has(key));
+
   await skillGap.update({
     currentSkills: cleanedSkills,
     missingSkills,
     analysisResult: {
       ...previousResult,
+      ...(skillsChanged ? { roadmap_outdated: true } : {}),
       ...(refreshedBreakdown ? { skill_breakdown: refreshedBreakdown } : {}),
       identified_skills: cleanedSkills,
       skill_gaps: missingSkills,

@@ -131,6 +131,38 @@
  *       404:
  *         description: Roadmap not found
  *
+ * /api/v1/roadmaps/{id}/regenerate:
+ *   post:
+ *     summary: Update a roadmap from the current skills
+ *     description: Asks the AI for a fresh plan based on the skill gap's current skills and missing skills. Tasks that are in progress or done, and tasks the user added, are kept. AI-written tasks still marked todo are replaced, and new tasks that repeat a kept task's title are skipped. If the AI call fails, the roadmap is not changed.
+ *     tags:
+ *       - Career Roadmap
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         description: ID of the roadmap to update
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     responses:
+ *       200:
+ *         description: Roadmap updated successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/RoadmapResponse'
+ *       401:
+ *         description: Authentication required
+ *       404:
+ *         description: Roadmap or skill gap not found
+ *       422:
+ *         description: Skill-gap analysis is incomplete or invalid
+ *       502:
+ *         description: AI returned an invalid or incomplete roadmap
+ *
  * /api/v1/roadmaps/{id}/tasks:
  *   post:
  *     summary: Create a roadmap task
@@ -259,6 +291,14 @@ router.post(
   generateRoadmapRules,
   validate,
   controller.generateRoadmap
+);
+
+// Rebuild a roadmap from the current skills, keeping started and finished tasks.
+router.post(
+  "/:id/regenerate",
+  roadmapIdRules,
+  validate,
+  controller.regenerateRoadmap
 );
 
 // Retrieve all authenticated user's roadmaps.
