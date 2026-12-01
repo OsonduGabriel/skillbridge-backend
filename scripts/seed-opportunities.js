@@ -4,6 +4,11 @@ import { fileURLToPath } from "url";
 
 import sequelize from "../src/config/database.js";
 import Opportunity from "../src/models/opportunity.model.js";
+import {
+  VERIFIED_SHEET_NAME,
+  parseVerifiedJobRows,
+  worksheetToRows,
+} from "./verifiedJobsSheet.js";
 
 const workbookPath = fileURLToPath(
   new URL("../data/opportunities.xlsx", import.meta.url),
@@ -428,28 +433,52 @@ const seedOpportunities = async () => {
 
     await workbook.xlsx.readFile(workbookPath);
 
-    const worksheet = workbook.getWorksheet(SHEET_NAME);
+    // The data team's current layout is the "Verified Jobs" sheet. The older
+    // "50 Opportunities Dataset" sheet is still read when that one is absent.
+    const verifiedSheet = workbook.getWorksheet(VERIFIED_SHEET_NAME);
+    const worksheet = verifiedSheet
+      ? null
+      : workbook.getWorksheet(SHEET_NAME);
 
-    if (!worksheet) {
+    if (!verifiedSheet && !worksheet) {
       throw new Error(
-        `Worksheet "${SHEET_NAME}" was not found.`,
+        `Worksheet "${VERIFIED_SHEET_NAME}" (or "${SHEET_NAME}") was not found.`,
       );
     }
 
-    const rows = readOpportunityRows(worksheet);
+    let opportunities;
 
-    if (!rows.length) {
-      throw new Error(
-        "The opportunity workbook contains no records.",
+    if (verifiedSheet) {
+      const parsed = parseVerifiedJobRows(
+        worksheetToRows(verifiedSheet),
       );
+
+      opportunities = parsed.opportunities;
+
+      console.log(
+        `Found ${parsed.summary.total} postings in "${VERIFIED_SHEET_NAME}".`,
+      );
+      console.log(
+        `With skills read from the listing: ${parsed.summary.withSkills}. ` +
+          `Saying open to graduates or NYSC: ${parsed.summary.withEligibility}. ` +
+          `Imported as closed (posted over 45 days ago): ${parsed.summary.closedAsOld}.`,
+      );
+    } else {
+      const rows = readOpportunityRows(worksheet);
+
+      if (!rows.length) {
+        throw new Error(
+          "The opportunity workbook contains no records.",
+        );
+      }
+
+      console.log(
+        `Found ${rows.length} opportunity records.`,
+      );
+
+      // Validate and map every record before writing to the database.
+      opportunities = rows.map(mapOpportunity);
     }
-
-    console.log(
-      `Found ${rows.length} opportunity records.`,
-    );
-
-    // Validate and map every record before writing to the database.
-    const opportunities = rows.map(mapOpportunity);
 
     // Prevent duplicate IDs inside the same workbook.
     const externalIds = opportunities.map(
@@ -497,6 +526,22 @@ const seedOpportunities = async () => {
 
         createdCount++;
       }
+    }
+
+    // Optional and reversible: hide the earlier AI-generated dataset
+    // (only listings still active; swap the status back to undo).
+    if (process.argv.includes("--close-old-dataset")) {
+      const [closedCount] = await Opportunity.update(
+        { status: "closed" },
+        {
+          where: { sourceName: SOURCE_NAME, status: "active" },
+          transaction,
+        },
+      );
+
+      console.log(
+        `Closed ${closedCount} active "${SOURCE_NAME}" listings.`,
+      );
     }
 
     await transaction.commit();
