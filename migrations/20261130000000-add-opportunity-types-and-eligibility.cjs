@@ -1,25 +1,19 @@
 'use strict';
 
 /**
- * Adds three opportunity types (apprenticeship, volunteer, project) and a
- * nullable "eligibility" column (fresh_graduate or nysc; null = the listing
- * does not say).
+ * Adds a nullable "eligibility" column to opportunities (fresh_graduate or
+ * nysc; null = the listing does not say). Run BEFORE deploying the code that
+ * reads it.
  *
- * The same change as plain SQL (Supabase SQL editor):
- *   docs/sql/20261130-add-opportunity-types-and-eligibility.sql
+ * The "type" column needs no change: on the SkillBridge Supabase database it
+ * is plain text with no enum or check constraint, so the new types
+ * (apprenticeship, volunteer, project) save as they are. If a database does
+ * have an enum for it, add the values by hand first.
  *
- * Run this BEFORE deploying the code that uses the new values. Adding values
- * to a Postgres ENUM cannot be undone, so down() only removes the column.
+ * Same change as plain SQL: docs/sql/20261130-add-opportunity-types-and-eligibility.sql
  */
 module.exports = {
   async up(queryInterface, Sequelize) {
-    // Each ADD VALUE runs on its own (outside a transaction).
-    for (const value of ['apprenticeship', 'volunteer', 'project']) {
-      await queryInterface.sequelize.query(
-        `ALTER TYPE "enum_opportunities_type" ADD VALUE IF NOT EXISTS '${value}'`
-      );
-    }
-
     const table = await queryInterface.describeTable('opportunities');
 
     if (!table.eligibility) {

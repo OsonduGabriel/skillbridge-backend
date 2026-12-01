@@ -1,16 +1,12 @@
--- Adds three opportunity types and the eligibility column.
--- Safe to run more than once. Run BEFORE deploying the matching backend code.
+-- Adds the eligibility column to opportunities. Safe to run more than once.
+-- Run BEFORE deploying the backend code that reads it.
 --
--- Run the three ALTER TYPE lines first, on their own (select them and run),
--- then run the ALTER TABLE line. Values added to an ENUM cannot be removed.
-ALTER TYPE "enum_opportunities_type" ADD VALUE IF NOT EXISTS 'apprenticeship';
-ALTER TYPE "enum_opportunities_type" ADD VALUE IF NOT EXISTS 'volunteer';
-ALTER TYPE "enum_opportunities_type" ADD VALUE IF NOT EXISTS 'project';
-
+-- The "type" column needs no change: on the SkillBridge Supabase database it
+-- is plain text (no enum type, and the only constraint on the table is the
+-- primary key), so the new types apprenticeship, volunteer and project can be
+-- saved as they are.
 ALTER TABLE opportunities
   ADD COLUMN IF NOT EXISTS "eligibility" VARCHAR(20);
 
--- Check the enum name first if the first line fails:
---   SELECT typname FROM pg_type WHERE typname LIKE '%opportunities%type%';
--- Rollback (column only):
+-- Rollback:
 -- ALTER TABLE opportunities DROP COLUMN IF EXISTS "eligibility";
