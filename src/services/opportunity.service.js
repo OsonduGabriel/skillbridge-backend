@@ -71,6 +71,7 @@ const UPDATABLE_FIELDS = [
   "description",
   "type",
   "category",
+  "eligibility",
   "location",
   "workMode",
   "applicationUrl",
@@ -91,6 +92,7 @@ export const createOpportunity = async (payload) => {
     description,
     type,
     category,
+    eligibility,
     location,
     workMode,
     applicationUrl,
@@ -103,6 +105,7 @@ export const createOpportunity = async (payload) => {
     description,
     type,
     category,
+    eligibility: eligibility ?? null,
     location,
     workMode,
     applicationUrl,
@@ -274,6 +277,7 @@ export const listOpportunities = async ({
   q,
   type,
   category,
+  eligibility,
   location,
   workMode,
   skill,
@@ -330,6 +334,10 @@ export const listOpportunities = async ({
 
   if (workMode) {
     conditions.push({ workMode });
+  }
+
+  if (eligibility) {
+    conditions.push({ eligibility });
   }
 
   if (typeof category === "string" && category.trim()) {

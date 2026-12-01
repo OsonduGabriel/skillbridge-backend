@@ -8,6 +8,7 @@ import Opportunity, {
 } from "../models/opportunity.model.js";
 
 import { getOpportunitySources } from "./sources/index.js";
+import { ELIGIBILITY_VALUES } from "../utils/opportunityClassification.js";
 
 import {
   expireStaleOpportunities,
@@ -20,6 +21,7 @@ const NORMALIZED_FIELDS = [
   "description",
   "type",
   "category",
+  "eligibility",
   "location",
   "workMode",
   "applicationUrl",
@@ -183,6 +185,18 @@ const normalizeRecord = (
   if (!OPPORTUNITY_TYPES.includes(record.type)) {
     throw new TypeError(
       `Source "${sourceName}" returned an opportunity with an invalid type`
+    );
+  }
+
+  // Validate the eligibility when supplied. Null means the listing does
+  // not say, and is saved so an old value is cleared if the text changed.
+  if (
+    record.eligibility !== undefined &&
+    record.eligibility !== null &&
+    !ELIGIBILITY_VALUES.includes(record.eligibility)
+  ) {
+    throw new TypeError(
+      `Source "${sourceName}" returned an opportunity with an invalid eligibility`
     );
   }
 

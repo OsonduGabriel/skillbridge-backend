@@ -210,3 +210,13 @@ test("reports a changed API format when no job can be read", async () => {
   const odd = Array.from({ length: 6 }, (_, i) => ({ foo: i }));
   await assert.rejects(make(async () => response(odd)).fetch(), /format may have changed/);
 });
+
+test("sets eligibility only when the listing says so", () => {
+  const open = mapJobicyJob(
+    job({ jobDescription: "<p>Graduate trainee role. Use SQL and Python.</p>" }),
+    { now: NOW }
+  ).record;
+  assert.equal(open.eligibility, "fresh_graduate");
+
+  assert.equal(mapJobicyJob(job(), { now: NOW }).record.eligibility, null);
+});

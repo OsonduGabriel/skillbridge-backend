@@ -26,7 +26,17 @@ const opportunitySchema = {
           "graduate_program",
           "fellowship",
           "freelance",
+          "apprenticeship",
+          "volunteer",
+          "project",
         ],
+      },
+      eligibility: {
+        type: "string",
+        enum: ["fresh_graduate", "nysc"],
+        nullable: true,
+        description:
+          "Set only when the listing says it is open to fresh graduates or NYSC corps members. Null means unknown.",
       },
       category: {
         type: "string",
@@ -149,7 +159,17 @@ const opportunitySchema = {
           "graduate_program",
           "fellowship",
           "freelance",
+          "apprenticeship",
+          "volunteer",
+          "project",
         ],
+      },
+      eligibility: {
+        type: "string",
+        enum: ["fresh_graduate", "nysc"],
+        nullable: true,
+        description:
+          "Set only when the listing says it is open to fresh graduates or NYSC corps members. Null means unknown.",
       },
       category: {
         type: "string",
@@ -215,7 +235,17 @@ const opportunitySchema = {
           "graduate_program",
           "fellowship",
           "freelance",
+          "apprenticeship",
+          "volunteer",
+          "project",
         ],
+      },
+      eligibility: {
+        type: "string",
+        enum: ["fresh_graduate", "nysc"],
+        nullable: true,
+        description:
+          "Set only when the listing says it is open to fresh graduates or NYSC corps members. Null means unknown.",
       },
       category: {
         type: "string",

@@ -71,8 +71,14 @@
  *         name: type
  *         schema:
  *           type: string
- *           enum: [internship, job, graduate_program, fellowship, freelance]
+ *           enum: [internship, job, graduate_program, fellowship, freelance, apprenticeship, volunteer, project]
  *         description: Filter by opportunity type.
+ *       - in: query
+ *         name: eligibility
+ *         schema:
+ *           type: string
+ *           enum: [fresh_graduate, nysc]
+ *         description: Only listings that say they are open to fresh graduates or NYSC corps members.
  *       - in: query
  *         name: category
  *         schema:

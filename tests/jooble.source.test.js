@@ -347,3 +347,11 @@ test("a bot-check web page is not reported as a rejected key", async () => {
     return true;
   });
 });
+
+test("sets eligibility only when the listing says so", () => {
+  const open = mapJoobleJob(goodJob({ snippet: "Open to fresh graduates and NYSC corps members." }), { now: NOW });
+  assert.equal(open.eligibility, "nysc");
+
+  const unknown = mapJoobleJob(goodJob(), { now: NOW });
+  assert.equal(unknown.eligibility, null);
+});

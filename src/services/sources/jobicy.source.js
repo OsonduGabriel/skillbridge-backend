@@ -13,6 +13,10 @@
 
 import { extractSkills } from "../../utils/skillExtraction.js";
 import {
+  detectEligibility,
+  detectSpecialType,
+} from "../../utils/opportunityClassification.js";
+import {
   loadTargetRolesFromDatabase,
   uniqueRoles,
 } from "./targetRoles.js";
@@ -149,6 +153,12 @@ export const mapJobicyType = (jobType, title = "") => {
   const text = `${toList(jobType).join(" ")} ${title}`.toLowerCase();
 
   if (/intern/.test(text)) return "internship";
+
+  // Apprenticeship and volunteer are read from the title and type only.
+  const special = detectSpecialType(toList(jobType).join(" "), title);
+
+  if (special) return special;
+
   if (/(contract|freelance|temporary)/.test(text)) return "freelance";
 
   return "job";
@@ -226,6 +236,8 @@ export const mapJobicyJob = (
       company: company || "Company not listed",
       description,
       type: mapJobicyType(pick(job, ["jobType", "type"]), title),
+      // Only when the title or description says so; otherwise null (unknown).
+      eligibility: detectEligibility(title, description.slice(0, 4000)),
       category: industries.length
         ? truncate(industries.join(", "), 100)
         : null,

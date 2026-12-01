@@ -1,6 +1,7 @@
 
 import { DataTypes } from "sequelize";
 import sequelize from "../config/database.js";
+import { ELIGIBILITY_VALUES } from "../utils/opportunityClassification.js";
 
 export const OPPORTUNITY_TYPES = [
   "internship",
@@ -8,7 +9,13 @@ export const OPPORTUNITY_TYPES = [
   "graduate_program",
   "fellowship",
   "freelance",
+  "apprenticeship",
+  "volunteer",
+  "project",
 ];
+
+// Who a listing says it is open to. Null means the listing does not say.
+export const OPPORTUNITY_ELIGIBILITY = ELIGIBILITY_VALUES;
 
 export const WORK_MODES = [
   "remote",
@@ -85,6 +92,20 @@ const Opportunity = sequelize.define(
     type: {
       type: DataTypes.ENUM(...OPPORTUNITY_TYPES),
       allowNull: false,
+    },
+
+    // Set only when the listing itself says it is open to fresh graduates
+    // or NYSC corps members. Null means unknown, not "not eligible".
+    eligibility: {
+      type: DataTypes.STRING(20),
+      allowNull: true,
+      defaultValue: null,
+      validate: {
+        isIn: {
+          args: [OPPORTUNITY_ELIGIBILITY],
+          msg: "Eligibility must be fresh_graduate or nysc.",
+        },
+      },
     },
 
     category: {

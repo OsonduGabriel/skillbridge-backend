@@ -8,6 +8,10 @@
 
 import { extractSkills } from "../../utils/skillExtraction.js";
 import {
+  detectEligibility,
+  detectSpecialType,
+} from "../../utils/opportunityClassification.js";
+import {
   loadTargetRolesFromDatabase,
   uniqueRoles,
 } from "./targetRoles.js";
@@ -111,6 +115,11 @@ export const mapJoobleType = (type, title = "") => {
 
   if (/fellowship/.test(text)) return "fellowship";
 
+  // Apprenticeship and volunteer are read from the title and type only.
+  const special = detectSpecialType(type, title);
+
+  if (special) return special;
+
   if (/(contract|freelance|temporary)/.test(text)) {
     return "freelance";
   }
@@ -196,6 +205,8 @@ export const mapJoobleJob = (
       "Company not listed",
     description,
     type: mapJoobleType(job.type, title),
+    // Only when the title or snippet says so; otherwise null (unknown).
+    eligibility: detectEligibility(title, description),
     category: null,
     location: location || null,
     workMode: mapJoobleWorkMode(title, location),
