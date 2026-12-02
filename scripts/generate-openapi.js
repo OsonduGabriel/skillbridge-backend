@@ -14,6 +14,10 @@ const options = {
         },
         servers: [
             {
+                url: "https://skillbridge-api.tb-skillbridge-backend.workers.dev",
+                description: "Cloudflare Workers - Production",
+            },
+            {
                 url: "http://localhost:3000",
                 description: "Local development",
             },
@@ -28,18 +32,18 @@ const options = {
                 },
             },
             schemas,
-        },
-        parameters: {
-            CVId: {
-                name: "cvId",
-                in: "path",
-                required: true,
-                description: "UUID of the CV.",
-                schema: {
-                    type: "string",
-                    format: "uuid",
+            parameters: {
+                CVId: {
+                    name: "cvId",
+                    in: "path",
+                    required: true,
+                    description: "UUID of the CV.",
+                    schema: {
+                        type: "string",
+                        format: "uuid",
+                    },
+                    example: "550e8400-e29b-41d4-a716-446655440000",
                 },
-                example: "550e8400-e29b-41d4-a716-446655440000",
             },
         },
     },

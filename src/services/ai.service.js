@@ -1,19 +1,36 @@
 
 import { GoogleGenAI } from "@google/genai";
+import { getCloudflareEnv } from "../utils/cloudflare-context.js";
+
+// =====================================================
+// 1. GEMINI CONFIGURATION
+// =====================================================
 
 // Initialize Gemini using the API key from the environment.
 const getAIClient = () => {
-  if (!process.env.GEMINI_API_KEY) {
-    const error = new Error("GEMINI_API_KEY is not configured.");
+  const apiKey =
+    getCloudflareEnv()?.GEMINI_API_KEY ||
+    process.env.GEMINI_API_KEY;
+
+  if (!apiKey) {
+    const error = new Error(
+      "GEMINI_API_KEY is not configured."
+    );
+
     error.statusCode = 500;
     throw error;
   }
 
   return new GoogleGenAI({
-    apiKey: process.env.GEMINI_API_KEY,
+    apiKey,
+    httpOptions: {
+      timeout: 20000,
+      retryOptions: {
+        attempts: 1,
+      },
+    },
   });
 };
-
 // Create an error with an HTTP status code.
 const createError = (message, statusCode) => {
   const error = new Error(message);
@@ -21,13 +38,22 @@ const createError = (message, statusCode) => {
   return error;
 };
 
-// Generate a JSON response from Gemini.
-const generateJSONWithAI = async (systemPrompt, userPrompt) => {
+// =====================================================
+// 2. GENERATE JSON WITH GEMINI
+// =====================================================
+
+const generateJSONWithAI = async (
+  systemPrompt,
+  userPrompt
+) => {
   const ai = getAIClient();
 
+  let response;
+
   try {
-    const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
+    response = await ai.models.generateContent({
+      model: "gemini-3.5-flash-lite",
+
       contents: [
         {
           role: "user",
@@ -38,39 +64,73 @@ const generateJSONWithAI = async (systemPrompt, userPrompt) => {
           ],
         },
       ],
+
       config: {
         responseMimeType: "application/json",
       },
     });
-
-    if (!response.text) {
-      throw new Error("Gemini returned an empty response.");
-    }
-
-    return JSON.parse(response.text);
   } catch (error) {
-    console.error("Gemini request failed:", error.message);
+    // Log useful debugging information without exposing
+    // the API key or the CV contents.
+    console.error("Gemini API request failed:", {
+      name: error.name,
+      message: error.message,
+      status: error.status,
+    });
 
-    // Preserve errors that already have an HTTP status code.
+    // Preserve errors that already have an HTTP status.
     if (error.statusCode) {
       throw error;
     }
 
-    // Do not expose provider errors or internal details to clients.
     throw createError(
       "AI request failed. Please try again later.",
       502
     );
   }
+
+  // Check whether Gemini returned a response.
+  if (
+    !response ||
+    typeof response.text !== "string" ||
+    !response.text.trim()
+  ) {
+    console.error("Gemini returned an empty response.");
+
+    throw createError(
+      "AI returned an empty response. Please try again.",
+      502
+    );
+  }
+
+  // Parse the JSON response separately so that JSON errors
+  // can be distinguished from Gemini API request errors.
+  try {
+    return JSON.parse(response.text);
+  } catch (error) {
+    console.error("Gemini returned invalid JSON:", {
+      name: error.name,
+      message: error.message,
+    });
+
+    throw createError(
+      "AI returned an invalid response. Please try again.",
+      502
+    );
+  }
 };
 
-// Validate that an AI response contains an array of strings.
+// =====================================================
+// 3. COMMON VALIDATION HELPER
+// =====================================================
+
+// Validate that a value is an array containing strings.
 const isStringArray = (value) =>
   Array.isArray(value) &&
   value.every((item) => typeof item === "string");
 
 // =====================================================
-// 1. SKILL GAP ANALYSIS
+// 4. SKILL GAP ANALYSIS
 // =====================================================
 
 const analyzeCVWithAI = async (analysisData) => {
@@ -88,12 +148,24 @@ const analyzeCVWithAI = async (analysisData) => {
   const resumeText = sanitizedText || sanitizedResumeText;
   const role = targetJobTitle || targetRole;
 
-  if (!resumeText || !resumeText.trim()) {
-    throw createError("Sanitized CV text is required.", 400);
+  if (
+    typeof resumeText !== "string" ||
+    !resumeText.trim()
+  ) {
+    throw createError(
+      "Sanitized CV text is required.",
+      400
+    );
   }
 
-  if (!role || !role.trim()) {
-    throw createError("Target job title is required.", 400);
+  if (
+    typeof role !== "string" ||
+    !role.trim()
+  ) {
+    throw createError(
+      "Target job title is required.",
+      400
+    );
   }
 
   const systemPrompt = `
@@ -171,6 +243,10 @@ ${resumeText}
     !isStringArray(result.skill_gaps) ||
     !validCareerPath
   ) {
+    console.error(
+      "Gemini returned an invalid skill-gap response structure."
+    );
+
     throw createError(
       "AI returned an invalid skill-gap response.",
       502
@@ -184,7 +260,7 @@ ${resumeText}
 };
 
 // =====================================================
-// 2. CV REVIEW AND CAREER PATH ASSESSMENT
+// 5. CV REVIEW AND CAREER PATH ASSESSMENT
 // =====================================================
 
 const reviewCVWithAI = async ({
@@ -198,8 +274,14 @@ const reviewCVWithAI = async ({
   const resumeText = sanitizedText || sanitizedResumeText;
   const role = targetJobTitle || targetRole;
 
-  if (!resumeText || !resumeText.trim()) {
-    throw createError("Sanitized CV text is required.", 400);
+  if (
+    typeof resumeText !== "string" ||
+    !resumeText.trim()
+  ) {
+    throw createError(
+      "Sanitized CV text is required.",
+      400
+    );
   }
 
   const systemPrompt = `
@@ -281,9 +363,11 @@ ${resumeText}
         typeof path.match_percentage === "number" &&
         path.match_percentage >= 0 &&
         path.match_percentage <= 100 &&
-        ["High Match", "Medium Match", "Potential Pivot"].includes(
-          path.fit_level
-        ) &&
+        [
+          "High Match",
+          "Medium Match",
+          "Potential Pivot",
+        ].includes(path.fit_level) &&
         typeof path.rationale === "string" &&
         isStringArray(path.key_transferable_skills) &&
         isStringArray(path.primary_gaps) &&
@@ -293,6 +377,10 @@ ${resumeText}
     );
 
   if (!validProfile || !validCareerPaths) {
+    console.error(
+      "Gemini returned an invalid CV review response structure."
+    );
+
     throw createError(
       "AI returned an invalid CV review response.",
       502
@@ -303,7 +391,7 @@ ${resumeText}
 };
 
 // =====================================================
-// 3. CAREER ROADMAP GENERATION
+// 6. CAREER ROADMAP GENERATION
 // =====================================================
 
 const generateRoadmapWithAI = async ({
@@ -314,8 +402,14 @@ const generateRoadmapWithAI = async ({
   careerStage,
   primaryGoal,
 }) => {
-  if (!targetRole || !targetRole.trim()) {
-    throw createError("Target career role is required.", 400);
+  if (
+    typeof targetRole !== "string" ||
+    !targetRole.trim()
+  ) {
+    throw createError(
+      "Target career role is required.",
+      400
+    );
   }
 
   if (!isStringArray(currentSkills)) {
@@ -348,7 +442,7 @@ Return only a valid JSON object with this exact structure:
 {
   "learning_roadmap": [
     {
-      "phase": "Phase 1: Foundation (Weeks 1-4)",
+      "phase": "Days 1-30",
       "focus_skill": "Primary skill gap",
       "learning_objectives": ["Objective 1", "Objective 2"],
       "recommended_topics": ["Topic 1", "Topic 2"],
@@ -369,11 +463,15 @@ Return only a valid JSON object with this exact structure:
     }
   ]
 }
-
 Rules:
-- Return arrays even when only one item is appropriate.
+- Return exactly 3 learning phases, in this exact order:
+  1. Days 1-30: Foundation. Focus on fundamentals and core concepts.
+  2. Days 31-60: Skill Development. Focus on building practical skills and solving intermediate problems.
+  3. Days 61-90: Practical Application. Focus on real-world projects and demonstrating job readiness.
+- Use these exact phase labels: "Days 1-30", "Days 31-60", and "Days 61-90".
 - Each learning phase must contain all required fields.
 - Each project must contain all required fields.
+- Return at least one practical project.
 - Use realistic learning objectives and practical projects.
 - Mark unverified metrics as placeholders; do not invent achievements.
 - Return JSON only.
@@ -399,10 +497,11 @@ ${JSON.stringify(missingSkills)}
 
   const validRoadmap =
     Array.isArray(result.learning_roadmap) &&
+    result.learning_roadmap.length === 3 &&
     result.learning_roadmap.every(
-      (phase) =>
+      (phase, index) =>
         phase &&
-        typeof phase.phase === "string" &&
+        phase.phase === ["Days 1-30", "Days 31-60", "Days 61-90"][index] &&
         typeof phase.focus_skill === "string" &&
         isStringArray(phase.learning_objectives) &&
         isStringArray(phase.recommended_topics) &&
@@ -410,16 +509,18 @@ ${JSON.stringify(missingSkills)}
           phase.recommended_courses_or_search_keywords
         )
     );
-
   const validProjects =
     Array.isArray(result.recommended_projects) &&
+    result.recommended_projects.length >= 1 &&
     result.recommended_projects.every(
       (project) =>
         project &&
         typeof project.project_title === "string" &&
-        ["Beginner", "Intermediate", "Advanced"].includes(
-          project.difficulty_level
-        ) &&
+        [
+          "Beginner",
+          "Intermediate",
+          "Advanced",
+        ].includes(project.difficulty_level) &&
         typeof project.target_role_relevance === "string" &&
         isStringArray(project.skills_demonstrated) &&
         isStringArray(project.key_features) &&
@@ -428,6 +529,10 @@ ${JSON.stringify(missingSkills)}
     );
 
   if (!validRoadmap || !validProjects) {
+    console.error(
+      "Gemini returned an invalid career roadmap response structure."
+    );
+
     throw createError(
       "AI returned an invalid career roadmap response.",
       502
@@ -437,7 +542,85 @@ ${JSON.stringify(missingSkills)}
   return result;
 };
 
-// Export all three AI functions for use by other services.
+// =====================================================
+// 7. AI-POWERED JOB MATCHING
+// =====================================================
+
+export const runJobMatchingFromDatabase = async (
+  candidateProfile,
+  activeJobsFromDB
+) => {
+  const systemPrompt = `
+You are an intelligent career and job-matching assistant.
+
+Your task is to compare a candidate's profile with the available job opportunities.
+
+RULES:
+1. Only use the job opportunities provided.
+2. Do not invent job titles, company names, skills, or application links.
+3. Match the candidate's skills against the required skills of each opportunity.
+4. Consider the candidate's target role and seniority level.
+5. Calculate a realistic match percentage between 0 and 100.
+6. Identify matching skills and missing skills.
+7. Explain briefly why the candidate is a good fit.
+8. Return only valid JSON. Do not include markdown or additional text.
+
+Return this exact JSON structure:
+
+{
+  "total_matches_found": 0,
+  "matched_jobs": [
+    {
+      "job_id": "Opportunity ID from the database",
+      "job_title": "Job title from the database",
+      "company_name": "Company name from the database",
+      "match_percentage": 85,
+      "matching_skills": ["JavaScript", "Node.js"],
+      "missing_skills": ["Docker"],
+      "why_good_fit": "Explanation of why the candidate fits this opportunity.",
+      "apply_link": "Exact application URL from the database"
+    }
+  ]
+}
+`;
+
+  const userPrompt = `
+CANDIDATE PROFILE:
+${JSON.stringify(candidateProfile, null, 2)}
+
+AVAILABLE ACTIVE JOB OPPORTUNITIES:
+${JSON.stringify(activeJobsFromDB, null, 2)}
+
+Match this candidate with the available opportunities.
+Return the results using the required JSON structure.
+`;
+
+  const result = await generateJSONWithAI(
+    systemPrompt,
+    userPrompt
+  );
+
+  if (
+    !result ||
+    !Array.isArray(result.matched_jobs)
+  ) {
+    console.error(
+      "Gemini returned an invalid job matching response structure."
+    );
+
+    throw createError(
+      "AI returned an invalid job matching response.",
+      502
+    );
+  }
+
+  return result;
+};
+
+// =====================================================
+// 8. EXPORT AI FUNCTIONS
+// =====================================================
+
 export {
   analyzeCVWithAI,
   reviewCVWithAI,

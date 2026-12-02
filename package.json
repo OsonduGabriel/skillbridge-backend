@@ -6,6 +6,8 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
+    "generate:openapi": "node scripts/generate-openapi.js",
+    "seed:opportunities": "node scripts/seed-opportunities.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "repository": {
@@ -22,6 +24,7 @@
   "homepage": "https://github.com/OsonduGabriel/skillbridge-backend#readme",
   "dependencies": {
     "@anthropic-ai/sdk": "^0.130.0",
+    "@aws-sdk/client-s3": "^3.1175.0",
     "@google/genai": "^2.30.0",
     "bcrypt": "^6.0.0",
     "bcryptjs": "^3.0.3",
@@ -38,11 +41,13 @@
     "multer": "^2.4.0",
     "nodemailer": "^10.2.1",
     "pdf-parse": "^2.4.5",
+    "pdfjs-serverless": "^2.0.0",
     "pg": "^8.23.1",
     "pg-hstore": "^2.3.4",
     "sequelize": "^6.37.8",
     "swagger-jsdoc": "^6.3.0",
     "swagger-ui-express": "^5.0.1",
+    "xlsx": "^0.18.5",
     "zod": "^4.6.7"
   },
   "devDependencies": {

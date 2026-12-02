@@ -3,14 +3,11 @@
  * Extract text from CVs, sanitize personal information,
  * and save CV analysis results in the database.
  */
-
-import fs from "fs/promises";
 import path from "path";
 import mammoth from "mammoth";
-
+import { getCVFromR2 } from "./cv-storage.service.js";
 import CVAnalysis from "../models/cv.analysis.model.js";
 import sanitizePII from "../utils/pii.sanitizer.js";
-
 import {
   createSkillGap,
   completeSkillGapAnalysis,
@@ -20,57 +17,68 @@ import {
 import { analyzeCVWithAI } from "./ai.service.js";
 
 // Extract text from an uploaded CV.
-const extractTextFromCV = async (filePath, fileType) => {
-  const extension = path.extname(filePath).toLowerCase();
 
-  // Extract text from PDF files using pdf-parse v2.
+const extractTextFromCV = async (fileBuffer, fileName, fileType) => {
+  const extension = path.extname(fileName).toLowerCase();
+
+  // Extract text from PDF using the Cloudflare-compatible PDF.js bundle.
   if (fileType === "application/pdf" || extension === ".pdf") {
-    // Load the PDF parser only when PDF extraction is requested.
-    const { PDFParse } = await import("pdf-parse");
+    const { getDocument } = await import("pdfjs-serverless");
 
-    const fileBuffer = await fs.readFile(filePath);
-
-    const parser = new PDFParse({
-      data: fileBuffer,
+    const loadingTask = getDocument({
+      data: new Uint8Array(fileBuffer),
+      useSystemFonts: true,
     });
 
-    try {
-      const pdfData = await parser.getText();
+    const pdfDocument = await loadingTask.promise;
+    const extractedPages = [];
 
-      return pdfData.text;
+    try {
+      for (let pageNumber = 1; pageNumber <= pdfDocument.numPages; pageNumber++) {
+        const page = await pdfDocument.getPage(pageNumber);
+        const textContent = await page.getTextContent();
+
+        const pageText = textContent.items
+          .filter((item) => "str" in item)
+          .map((item) => item.str)
+          .join(" ");
+
+        extractedPages.push(pageText);
+      }
+
+      return extractedPages.join("\n");
     } finally {
-      // Release resources used by the PDF parser.
-      await parser.destroy();
+      await loadingTask.destroy();
     }
   }
-
-  // Extract text from Word DOCX files.
+  // Extract text from DOCX.
   if (
     fileType ===
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
     extension === ".docx"
   ) {
     const result = await mammoth.extractRawText({
-      path: filePath,
+      buffer: fileBuffer,
     });
 
     return result.value;
   }
 
-  // DOC files are accepted for upload, but extraction is not supported yet.
+  // DOC extraction is not currently supported.
   if (fileType === "application/msword" || extension === ".doc") {
     throw new Error(
-      "DOC files are currently accepted for upload, but text extraction is not supported yet."
+      "DOC files are accepted for upload, but text extraction is not supported yet."
     );
   }
 
-  // Extract text from plain text files.
+  // Extract plain text.
   if (fileType === "text/plain" || extension === ".txt") {
-    return await fs.readFile(filePath, "utf-8");
+    return fileBuffer.toString("utf-8");
   }
 
   throw new Error("Unsupported CV file type.");
 };
+
 
 // Remove personally identifiable information from extracted CV text.
 const sanitizeCVText = (extractedText) => {
@@ -153,23 +161,55 @@ const processCVAnalysis = async ({
     throw error;
   }
 
-  // Step 1: Extract text from the uploaded CV.
+  // Step 1: Retrieve the uploaded CV from Cloudflare R2.
+  console.log("[CV ANALYSIS] Starting R2 retrieval");
+
+  const cvObject = await getCVFromR2(cv.filePath);
+
+  if (!cvObject) {
+    const error = new Error("CV file not found in R2 storage.");
+    error.statusCode = 404;
+    throw error;
+  }
+
+  console.log("[CV ANALYSIS] R2 retrieval completed");
+
+  // Step 2: Convert the R2 object into a Node.js Buffer.
+  const fileBuffer = Buffer.from(
+    await cvObject.arrayBuffer()
+  );
+
+  console.log("[CV ANALYSIS] CV file downloaded", {
+    fileSize: fileBuffer.length,
+  });
+
+  // Step 3: Extract text from the CV.
+  console.log("[CV ANALYSIS] Starting PDF text extraction");
+
   const extractedText = await extractTextFromCV(
-    cv.filePath,
+    fileBuffer,
+    cv.fileName,
     cv.fileType
   );
 
   if (!extractedText || !extractedText.trim()) {
     const error = new Error("No readable text was found in the CV.");
-
     error.statusCode = 400;
     throw error;
   }
 
-  // Step 2: Remove personally identifiable information.
+  console.log("[CV ANALYSIS] PDF text extraction completed", {
+    textLength: extractedText.length,
+  });
+
+  // Step 4: Remove personally identifiable information.
   const sanitizedText = await sanitizeCVText(extractedText);
 
-  // Step 3: Save the initial CV analysis record.
+  console.log("[CV ANALYSIS] PII sanitization completed");
+
+  // Step 5: Save the initial CV analysis record.
+  console.log("[CV ANALYSIS] Saving initial analysis");
+
   const analysis = await saveExtractedText({
     cvId: cv.id,
     targetJobTitle,
@@ -180,7 +220,11 @@ const processCVAnalysis = async ({
     sanitizedText,
   });
 
-  // Step 4: Create a pending SkillGap record.
+  console.log("[CV ANALYSIS] Initial analysis saved");
+
+  // Step 6: Create a pending SkillGap record.
+  console.log("[CV ANALYSIS] Creating SkillGap record");
+
   const skillGap = await createSkillGap(cv.userId, {
     cvId: cv.id,
     targetJobTitle,
@@ -188,8 +232,12 @@ const processCVAnalysis = async ({
     requiredSkills: [],
   });
 
+  console.log("[CV ANALYSIS] SkillGap created");
+
   try {
-    // Step 5: Send sanitized CV text to the AI service.
+    // Step 7: Send sanitized CV text to Gemini.
+    console.log("[CV ANALYSIS] Starting Gemini request");
+
     const aiResponse = await analyzeCVWithAI({
       cvId: cv.id,
       sanitizedText,
@@ -198,13 +246,17 @@ const processCVAnalysis = async ({
       careerStage,
     });
 
+    console.log("[CV ANALYSIS] Gemini request completed");
+
     const result = aiResponse.analysis;
 
     if (!result) {
       throw new Error("The AI service returned no analysis result.");
     }
 
-    // Step 6: Save the AI analysis result.
+    // Step 8: Save the AI analysis result.
+    console.log("[CV ANALYSIS] Saving AI analysis result");
+
     const savedAnalysis = await saveAIAnalysisResult(
       analysis.id,
       result
@@ -214,7 +266,11 @@ const processCVAnalysis = async ({
       throw new Error("Could not save the CV analysis result.");
     }
 
-    // Step 7: Complete the SkillGap record using the AI result.
+    console.log("[CV ANALYSIS] AI analysis result saved");
+
+    // Step 9: Complete the SkillGap record.
+    console.log("[CV ANALYSIS] Completing SkillGap analysis");
+
     const completedSkillGap = await completeSkillGapAnalysis(
       skillGap.id,
       cv.userId,
@@ -230,6 +286,8 @@ const processCVAnalysis = async ({
       throw new Error("Could not save the SkillGap analysis result.");
     }
 
+    console.log("[CV ANALYSIS] SkillGap analysis completed");
+
     // Return both saved records to the controller.
     return {
       analysis: savedAnalysis,
@@ -237,12 +295,18 @@ const processCVAnalysis = async ({
       sanitizedText,
     };
   } catch (error) {
+    console.error("[CV ANALYSIS] Processing failed:", {
+      message: error.message,
+      status: error.status,
+    });
+
     // Mark the SkillGap record as failed if processing fails.
     try {
       await failSkillGapAnalysis(skillGap.id, cv.userId);
+      console.log("[CV ANALYSIS] SkillGap marked as failed");
     } catch (statusError) {
       console.error(
-        "Could not update SkillGap failure status:",
+        "[CV ANALYSIS] Could not update SkillGap failure status:",
         statusError.message
       );
     }
